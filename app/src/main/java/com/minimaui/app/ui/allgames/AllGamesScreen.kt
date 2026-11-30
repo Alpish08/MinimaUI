@@ -234,7 +234,6 @@ fun AllGamesScreen(
     held: Boolean = false,
     onTapPlatform: (Int) -> Unit = {},
     onTapGame: (Int) -> Unit = {},
-    onLongPressGame: () -> Unit = {},
     onSwipe: (dx: Int, dy: Int) -> Unit = { _, _ -> },
     onEditHoldPlatform: (Int) -> Unit = {},
     onEditDragPlatform: (Int) -> Unit = {},
@@ -259,20 +258,7 @@ fun AllGamesScreen(
             .fillMaxSize()
             // Touch: tap a platform to select it, tap a cover (the focused one launches), swipe to move along the row or the list.
             .pointerInput(platforms, platformIndex, gamesFor, editMode) {
-                // Outside Edit Mode, holding a game's cover turns Edit Mode on.
-                fun coverRowAt(offset: Offset): Int? {
-                    val x = offset.x / density
-                    val y = offset.y / density
-                    val platform = platforms.getOrNull(platformIndex) ?: return null
-                    val selected = gameIndexFor(platform)
-                    for (row in selected..minOf(selected + 2, gamesFor(platform).size - 1)) {
-                        val d = (row - selected).toFloat()
-                        val coverWidth = CoverWidth * slotValue(SlotScale, d)
-                        if (abs(x - ListCenterX) <= coverWidth / 2f && abs(y - slotValue(SlotCenterY, d)) <= coverWidth * CoverAspect / 2f) return row
-                    }
-                    return null
-                }
-                detectTapGestures(onLongPress = if (editMode) null else { offset -> if (coverRowAt(offset) != null) onLongPressGame() }) { offset ->
+                detectTapGestures { offset ->
                     val x = offset.x / density
                     val y = offset.y / density
                     val p = platformPosition.value
@@ -359,7 +345,7 @@ fun AllGamesScreen(
         val listMotion = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         // One game list per platform, sliding along with its tile. Only the selected platform and its
         // neighbours exist at a time: a column fades out as it slides away from the selected position.
-        if (platforms.isNotEmpty()) Box(Modifier.fillMaxSize().fadeContent(coloredBackground) { listFadeBrush(listFade(listMotion.floatValue)) }) {
+        if (platforms.isNotEmpty()) Box(Modifier.fillMaxSize().leftFade().fadeContent(coloredBackground) { listFadeBrush(listFade(listMotion.floatValue)) }) {
             for (i in maxOf(platformIndex - 1, 0)..minOf(platformIndex + 1, platforms.lastIndex)) {
                 val platform = platforms[i]
                 key(platform.id) {
@@ -664,6 +650,24 @@ private fun Modifier.fadeContent(on: Boolean, mask: androidx.compose.ui.graphics
             val (brush, rect) = mask()
             drawRect(brush, topLeft = rect.topLeft, size = rect.size, blendMode = BlendMode.DstOut)
         }
+
+/**
+ * The covers fade out toward the left edge of the screen (only the covers: the wave behind them is untouched). It ends just short
+ * of where a resting cover starts, so it shows on the columns sliding away to the left when changing platform.
+ */
+private fun Modifier.leftFade(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val end = LeftFadeEnd.dp.toPx()
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 0.35f to Color.Black.copy(alpha = 0.75f), 1f to Color.Transparent, startX = 0f, endX = end),
+            size = androidx.compose.ui.geometry.Size(end, size.height),
+            blendMode = BlendMode.DstOut
+        )
+    }
+
+private const val LeftFadeEnd = 280f // design px; a resting cover's left edge is at ListCenterX - CoverWidth / 2 (285)
 
 // The fade under the list covers only the gap between the lowest cover (two rows below the focus) and the screen's bottom.
 private val ListFadeTop by lazy { SlotCenterY[FocusSlot + 2] + CoverWidth * SlotScale[FocusSlot + 2] * CoverAspect / 2f }

@@ -112,7 +112,6 @@ fun AppsScreen(
     ribbon: Boolean = false,
     pressTick: Int = 0,
     onTap: (slot: Int) -> Unit = {},
-    onLongPress: () -> Unit = {},
     onTapOutsideFolder: () -> Unit = {},
     onSwipe: (delta: Int) -> Unit = {},
     onEditHold: (slot: Int) -> Unit = {},
@@ -168,14 +167,7 @@ fun AppsScreen(
             .fillMaxSize()
             // Touch: tap an icon to launch it (or a bubble to open it), tap outside an open folder to close it, swipe up/down to change page.
             .pointerInput(editMode) {
-                detectTapGestures(
-                    // Outside Edit Mode, holding an app or a folder turns Edit Mode on.
-                    onLongPress = if (editMode) null else { offset ->
-                        val s = slotAt(offset)
-                        val tiles = if (currentFolderOpen) currentFolderTiles else currentPageTiles
-                        if (s >= 0 && tiles.getOrNull(s) != null) onLongPress()
-                    },
-                ) { offset ->
+                detectTapGestures { offset ->
                     if (currentFolderOpen && !insideFolderPanel(offset.x / density, offset.y / density)) {
                         onTapOutsideFolder()
                         return@detectTapGestures

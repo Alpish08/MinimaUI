@@ -243,7 +243,7 @@ fun SearchKeyboard(
         ControlHintBar(
             hints = listOfNotNull(
                 ControlHint("L / R", "Cursor"),
-                if (!digits && caps != null) ControlHint("L2", if (caps) "Caps On" else "Caps Off") else null,
+                if (!digits && caps != null) ControlHint("L2", "Caps") else null,
                 ControlHint("R2", if (digits) "ABC" else "123"),
             ) + listOf(ControlHint("Y", "Space"), ControlHint("X", "Delete"), ControlHint("START", "Enter"), ControlHint("B", "Cancel")),
             pill = false,

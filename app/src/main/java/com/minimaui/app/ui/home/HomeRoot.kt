@@ -139,8 +139,14 @@ fun HomeRoot(
     val state = remember(library, appLibrary, settings) { HomeState(library, appLibrary, settings, actions) }
     // The launcher menu grows out of its tile (see FavoritesMoreMenu) and shrinks back into it; the tile is hidden meanwhile.
     val moreMorph = remember { androidx.compose.animation.core.Animatable(0f) }
+    // Closing: backing out (or entering Edit Mode) shrinks it back into its tile; an entry that opens something takes it away at once.
     LaunchedEffect(state.moreOpen) {
-        moreMorph.animateTo(if (state.moreOpen) 1f else 0f, tween(if (state.moreOpen) MoreOpenMillis else MoreCloseMillis, easing = EaseInOut))
+        if (state.moreOpen) {
+            moreMorph.animateTo(1f, tween(MoreOpenMillis, easing = EaseInOut))
+        } else when (state.moreClose) {
+            MoreClose.Morph -> moreMorph.animateTo(0f, tween(MoreCloseMillis, easing = EaseInOut))
+            MoreClose.Instant -> moreMorph.snapTo(0f)
+        }
     }
     val moreShown by remember { derivedStateOf { moreMorph.value > 0f } }
     val focusRequester = remember { FocusRequester() }
@@ -623,7 +629,6 @@ fun HomeRoot(
                         held = state.held,
                         onTapPlatform = state::touchPlatform,
                         onTapGame = state::touchGame,
-                        onLongPressGame = { state.touchLongPress(HomeScreen.AllGames) },
                         onSwipe = state::swipeXmb,
                         onEditHoldPlatform = state::touchEditHoldPlatform,
                         onEditDragPlatform = state::touchEditDragPlatform,
@@ -644,7 +649,6 @@ fun HomeRoot(
                         ribbon = ribbon,
                         pressTick = state.pressTick,
                         onTap = state::tapApp,
-                        onLongPress = { state.touchLongPress(HomeScreen.Apps) },
                         onTapOutsideFolder = state::tapOutsideAppFolder,
                         onSwipe = state::swipeAppsPage,
                         onEditHold = { state.touchEditHold(HomeScreen.Apps, it) },

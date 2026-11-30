@@ -49,7 +49,7 @@ import com.minimaui.app.ui.theme.TileSurfaceFocused
 private val EditHints = listOf(ControlHint("A", "Save"), ControlHint("B", "Cancel"))
 
 /**
- * Title editor. Sits in the upper half of the screen so the on-screen keyboard (which overlays the
+ * Title editor (and every other one-line text entry but the search). Sits in the upper half of the screen so the on-screen keyboard (which overlays the
  * bottom half, the window never resizes) doesn't cover it.
  */
 @Composable
@@ -70,74 +70,13 @@ fun TitleEditDialog(
     }
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
 
-    val panelShape = RoundedCornerShape(Dimens.PanelCorner)
-    val fieldShape = RoundedCornerShape(percent = 50)
-
-    if (searchStyle) {
-        SearchStyleEntry(heading, value, onValueChange, onSave, focusRequester, modifier)
-        return
+    // Every text entry uses the search menu's card: the heading centred, the field, and the hints (the same sizes as the search).
+    val hints = when {
+        heading == "New Folder" -> listOf(ControlHint("A", "Create"), ControlHint("B", "Cancel"))
+        searchStyle -> EnterBackHints
+        else -> EditHints
     }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .offset(410.dp, 24.dp)
-                .size(1100.dp, 340.dp)
-                .clip(panelShape)
-                .background(MenuPanelFill)
-                .backgroundOutline(depth = 24.dp, corner = Dimens.PanelCorner)
-        ) {
-            Text(
-                text = heading,
-                color = TextPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                modifier = Modifier.offset(100.dp, 46.dp)
-            )
-            SelectionGlow(GlowRect(100f, 120f, 900f, 106f))
-            Box(
-                modifier = Modifier.offset(100.dp, 120.dp).size(900.dp, 106.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(fieldShape)
-                        .background(TileSurfaceFocused),
-                    contentAlignment = Alignment.Center
-                ) {
-                    NoExtractUi { BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            color = TextPrimary,
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        ),
-                        cursorBrush = SolidColor(TextPrimary),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { onSave() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 44.dp)
-                            .focusRequester(focusRequester)
-                    ) }
-                }
-            }
-            FocusRing(GlowRect(100f, 120f, 900f, 106f), fadeDepth = outlineDepthFor(106f))
-            ControlHintBar(
-                hints = EditHints,
-                pill = false,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 100.dp, bottom = 34.dp)
-            )
-        }
-    }
+    SearchStyleEntry(heading, value, onValueChange, onSave, focusRequester, modifier, hints, words = !searchStyle || heading == "New Folder")
 }
 
 /** The one-field entry in the search menu's layout: a heading, the field, and Enter / Back hints. */
@@ -149,6 +88,8 @@ private fun SearchStyleEntry(
     onSave: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier,
+    hints: List<ControlHint>,
+    words: Boolean,
 ) {
     val panelShape = RoundedCornerShape(Dimens.PanelCorner)
     Box(modifier = modifier.fillMaxSize()) {
@@ -187,7 +128,10 @@ private fun SearchStyleEntry(
                         textAlign = TextAlign.Center
                     ),
                     cursorBrush = SolidColor(TextPrimary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = if (words) KeyboardCapitalization.Words else KeyboardCapitalization.None,
+                        imeAction = ImeAction.Done
+                    ),
                     keyboardActions = KeyboardActions(onDone = { onSave() }),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -197,7 +141,7 @@ private fun SearchStyleEntry(
             }
             FocusRing(GlowRect(FieldX, FieldY, FieldWidth, FieldHeight), fadeDepth = outlineDepthFor(FieldHeight))
             ControlHintBar(
-                hints = if (heading == "New Folder") listOf(ControlHint("A", "Create"), ControlHint("B", "Cancel")) else EnterBackHints,
+                hints = hints,
                 pill = false,
                 fontSize = 24.sp,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 30.dp)

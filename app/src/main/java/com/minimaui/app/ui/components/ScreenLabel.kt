@@ -61,7 +61,7 @@ fun BottomLogo(alpha: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * The bottom-left page name ("Favorites —", "Apps —", "Edit Mode —"), level with the hint bar; [icon] sits before it.
+ * The bottom-left page name ("Favorites —", "Apps —", "Edit Mode" without one), level with the hint bar; [icon] sits before it.
  * With [centered] and no [dash] it is a plain name (a folder's), which the caller puts in the middle.
  */
 @Composable
@@ -89,7 +89,7 @@ fun ScreenLabel(
             // A new name (Edit Mode, a folder) comes into focus as the old one blurs away.
             BlurFadeSwitch(targetState = text) { shown ->
                 Text(
-                    text = if (dash) "$shown —" else shown,
+                    text = if (dash && shown != "Edit Mode") "$shown —" else shown,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = fontSize,

@@ -243,8 +243,10 @@ class HomeState(
         private set
     var entryDigits by mutableStateOf(false)
         private set
+    // Titles and names are typed with Android's own keyboard under the card dialog; only the search uses MinimaUI's keyboard.
+    // (The in-app entry is kept for now: true here would bring it back for titles and folder names.)
     val ownKeyboardEntry: Boolean
-        get() = titleEditGameId != null || titleEditAppId != null || titleEditPlatformId != null || newFolderEntry || titleEditAppFolderId != null
+        get() = false
 
     private fun startEntry(initial: String) {
         entryText = initial
@@ -386,8 +388,13 @@ class HomeState(
             else -> listOf(ControlHint("A", "New Folder"), ControlHint("B", "Back"))
         }
 
+    /** How the launcher menu goes away when it closes: back into its tile (backing out, or Edit Mode), or at once (an entry that opens something). */
+    var moreClose by mutableStateOf(MoreClose.Morph)
+        private set
+
     fun openMore(touch: Boolean = false) {
         if (!hasLauncher || editMode || menuOpen || pickerOpen || searchOpen || detailsGame != null || isEditingTitle) return
+        moreClose = MoreClose.Morph
         moreIndex = 0
         moreTouch = touch
         moreOpen = true
@@ -421,6 +428,7 @@ class HomeState(
 
     fun chooseMore(index: Int) {
         moreIndex = index
+        moreClose = if (index == 6) MoreClose.Morph else MoreClose.Instant
         when (index) {
             0 -> {
                 moreOpen = false
@@ -452,14 +460,14 @@ class HomeState(
                 moreOpen = false
                 changeEditMode(true)
             }
-            // Until MinimaUI has its own media app: Aves for pictures, Auxio for music.
+            // Aves for pictures (until MinimaUI has its own gallery), MinimaUI Music for music.
             7 -> {
                 moreOpen = false
                 actions.launchApp(AppEntry(GalleryPackage, "Aves"))
             }
             8 -> {
                 moreOpen = false
-                actions.launchApp(AppEntry(MusicPackage, "Auxio"))
+                actions.launchApp(AppEntry(MusicPackage, "MinimaUI Music"))
             }
         }
     }
@@ -1501,13 +1509,6 @@ class HomeState(
         if (touchable(HomeScreen.Apps)) appsNav.swipe(delta)
     }
 
-    /** Touch: holding a cover or an app icon on [on] (outside Edit Mode, with nothing open over the page) turns Edit Mode on. */
-    fun touchLongPress(on: HomeScreen) {
-        if (!touchable(on)) return
-        haptic()
-        changeEditMode(true)
-    }
-
     /** A tap on the tile in [slot] of the current Favorites page: focus it and launch it. */
     fun tapFavorite(slot: Int) {
         if (editTouchable(HomeScreen.Favorites)) {
@@ -2360,4 +2361,7 @@ class HomeState(
 private const val WaveSliderStep = 2
 
 private const val GalleryPackage = "deckers.thibault.aves"
-private const val MusicPackage = "org.oxycblt.auxio"
+private const val MusicPackage = "com.minimaui.music" // MinimaUI Music, the companion player
+
+/** How the launcher menu closes (see HomeState.moreClose). */
+enum class MoreClose { Morph, Instant }
