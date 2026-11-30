@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.dp
 
 private val EdgeFade = 40.dp
 
-/** A title scrolls at most this many rounds, and for about [ScrollSeconds] (a long title gets one round, a short one two), then rests: a screen that is otherwise still stops redrawing every frame. */
-private const val ScrollLoops = 2
+/** A title scrolls once, then rests at its start (without its left fade): a screen that is otherwise still stops redrawing every frame. */
+private const val ScrollLoops = 1
 private const val ScrollSeconds = 30
 
 // The marquee's own pace, spelled out so that how long a round takes is known.
@@ -79,12 +79,15 @@ fun MarqueeText(
         val rounds = (ScrollSeconds * 1000f / roundMillis).toInt().coerceIn(1, ScrollLoops)
         // The left fade eases in (the text there doesn't change), but the right one is there at once: a scrolling title is laid
         // out at its full length, so its clipped right end would otherwise show hard-cut while the fade grew in.
-        val fade by animateFloatAsState(if (scroll) 1f else 0f, tween(250), label = "marqueeFade")
+        // Once the title has finished its rounds it rests at its start, so its left fade goes (it would only dim the first letters).
+        val rested = remember { androidx.compose.runtime.mutableStateOf(false) }
+        val fade by animateFloatAsState(if (scroll && !rested.value) 1f else 0f, tween(250), label = "marqueeFade")
         // One round is the text (with its indents) and a gap of a third of the width; the offset is read only in the draw.
         val loopPx = naturalWidth + with(density) { (startIndent + endIndent).toPx() } + constraints.maxWidth / 3f
         val offset = remember { mutableFloatStateOf(0f) }
         LaunchedEffect(scroll, text, loopPx, rounds) {
             offset.floatValue = 0f
+            rested.value = false
             if (!scroll) return@LaunchedEffect
             val pxPerSecond = with(density) { ScrollVelocity.toPx() }
             delay(ScrollInitialDelayMillis.toLong())
@@ -104,6 +107,7 @@ fun MarqueeText(
                 }
                 if (round < rounds - 1) delay(ScrollRepeatDelayMillis.toLong())
             }
+            rested.value = true
         }
         val indent = if (centerWhenFits && !overflows) Modifier else Modifier.padding(start = startIndent, end = endIndent)
         val room = constraints.maxWidth - with(density) { (startIndent + endIndent).toPx() }

@@ -112,9 +112,17 @@ class LibraryStore(context: Context) {
         prefs.edit().putString(LIST_PREFIX + key, values.joinToString(LIST_SEPARATOR)).apply()
     }
 
-    private companion object {
+    companion object {
+        /**
+         * A saved string read from another process of this app (the music player): unlike a normal read, it picks up what the
+         * launcher saved since (the file is checked again on every call).
+         */
+        @Suppress("DEPRECATION")
+        fun readFresh(context: Context, key: String): String? =
+            context.getSharedPreferences("library", Context.MODE_MULTI_PROCESS).getString(STRING_PREFIX + key, null)
+
         const val LIST_PREFIX = "list."
-        const val STRING_PREFIX = "str."
+        private const val STRING_PREFIX = "str."
         const val BACKUP_APP = "MinimaUI"
         const val BACKUP_VERSION = 1
 

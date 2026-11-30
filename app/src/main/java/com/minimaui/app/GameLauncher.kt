@@ -87,7 +87,13 @@ class GameLauncher(private val context: Context) {
     }
 
     fun launchPackage(packageName: String): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        // MinimaUI Music lives in this app: it is started by its activity (its icon may be hidden, and the package's own
+        // launch intent is the launcher's).
+        val intent = if (packageName == com.minimaui.app.music.MusicActivity.ID) {
+            Intent(context, com.minimaui.app.music.MusicActivity::class.java)
+        } else {
+            context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        }
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), noTransition)
             true

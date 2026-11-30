@@ -24,4 +24,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "MinimaUI"
 include(":app")
-include(":music")

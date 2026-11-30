@@ -10,6 +10,12 @@
     <!-- A weak tick when changing pages or platforms. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- MinimaUI Music: the songs, its media notification, and playing in the background. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <!-- Lets MinimaUI see the emulators it launches. -->
     <queries>
         <package android:name="org.benjisc.android" />
@@ -155,6 +161,48 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/level_overlay_service" />
+        </service>
+        <!--
+            MinimaUI Music: a second icon in the app drawer, in its own process (the launcher's memory stays its own) and
+            its own task (its own card in recents, never inside the home screen). It can be hidden from the launcher's menu.
+        -->
+        <activity
+            android:name=".music.MusicActivity"
+            android:exported="false"
+            android:label="@string/music_app_name"
+            android:icon="@mipmap/ic_music_launcher"
+            android:roundIcon="@mipmap/ic_music_launcher"
+            android:theme="@style/Theme.MinimaUI"
+            android:process=":music"
+            android:taskAffinity="com.minimaui.app.music"
+            android:screenOrientation="landscape"
+            android:resizeableActivity="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:launchMode="singleTask" />
+
+        <!-- The player's icon in the app drawer; turned off (from the player's menu) to hide it. -->
+        <activity-alias
+            android:name=".music.MusicIcon"
+            android:exported="true"
+            android:enabled="true"
+            android:label="@string/music_app_name"
+            android:icon="@mipmap/ic_music_launcher"
+            android:roundIcon="@mipmap/ic_music_launcher"
+            android:targetActivity=".music.MusicActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <service
+            android:name=".music.PlaybackService"
+            android:exported="true"
+            android:process=":music"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
         </service>
     </application>
 

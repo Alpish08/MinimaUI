@@ -58,6 +58,9 @@ class UiSounds(context: Context) {
     private val loadedStamp = mutableMapOf<Sfx, Long>()
     private var lastPlayed = 0L
 
+    /** Off: no sound plays at all (the music player's Menu Sounds setting). */
+    var enabled = true
+
     init {
         loadCustom()
     }
@@ -78,6 +81,7 @@ class UiSounds(context: Context) {
 
     /** Plays [sfx] (or the stock click when there is no file for it), at most once every [MIN_GAP_MS] for the cursor sounds. */
     fun play(sfx: Sfx) {
+        if (!enabled) return
         val id = custom[sfx] ?: sfx.fallback?.let { custom[it] }
         if (id != null) {
             pool.play(id, VOLUME, VOLUME, 1, 0, 1f)

@@ -129,6 +129,39 @@ fun StatusPill(modifier: Modifier = Modifier, docked: () -> Float = { 0f }) {
             .fadeTowardScreenEdge { docked() }
             .glassPill(Dimens.StatusPillHeight / 2)
     )
+    // While MinimaUI Music plays, the song (a music note and its title) takes the place of the clock and battery.
+    val song = rememberNowPlaying(context)
+    BlurFadeSwitch(targetState = song, modifier = Modifier.fillMaxSize()) { title ->
+    if (title != null) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val start = 30.dp.roundToPx()
+                    val width = 380.dp.roundToPx()
+                    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(width, constraints.maxHeight))
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(start, 0) }
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.minimaui.app.R.drawable.ic_music),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            MarqueeText(
+                text = title,
+                color = TextPrimary,
+                fontSize = 30.sp,
+                scrolling = true,
+                modifier = Modifier.weight(1f),
+                startIndent = 10.dp,
+                endIndent = 10.dp,
+                centerWhenFits = true,
+            )
+        }
+    } else {
     Row(
         modifier = Modifier
             .align(Alignment.CenterStart)
@@ -165,6 +198,28 @@ fun StatusPill(modifier: Modifier = Modifier, docked: () -> Float = { 0f }) {
         }
     }
     }
+    }
+    }
+}
+
+/** The title of what MinimaUI Music is playing (null when nothing is), kept current by its broadcast. */
+@Composable
+private fun rememberNowPlaying(context: Context): String? {
+    var title by remember { androidx.compose.runtime.mutableStateOf(com.minimaui.app.music.NowPlayingShare.read(context)) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                title = intent?.getStringExtra(com.minimaui.app.music.NowPlayingShare.EXTRA_TITLE)
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter(com.minimaui.app.music.NowPlayingShare.ACTION), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        // Anything that changed while the launcher wasn't listening.
+        title = com.minimaui.app.music.NowPlayingShare.read(context)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return title
 }
 
 /**

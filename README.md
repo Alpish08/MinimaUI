@@ -16,6 +16,13 @@ A minimalist frontend for android handhelds.
   <img src="screenshots/launcher-menu.png" width="49%" alt="The launcher menu">
   <img src="screenshots/ambient-clock.png" width="49%" alt="The ambient clock when idle">
 </p>
+<p>
+  <img src="screenshots/music-all-songs.png" width="49%" alt="MinimaUI Music: All Songs">
+  <img src="screenshots/music-favorites.png" width="49%" alt="MinimaUI Music: Favorites">
+</p>
+<p>
+  <img src="screenshots/music-now-playing.png" width="49%" alt="MinimaUI Music: Now Playing">
+</p>
 
 # Minimal Load on the Battery
 No -
@@ -27,14 +34,15 @@ No -
 When nothing has been touched for 30 seconds the focus glow and the scrolling titles stop, the wave stops, the screen dims and an analog clock fades in (with the Idle Clock turned off it just dims, to 20% of your brightness instead of 40%); the first button press only wakes it.
 
 # Features
-* **Favorites**: a bento of your favorite games and apps, with folders and a recently played view. Its nine-dot tile opens the launcher menu, a 3x3 grid that grows out of the tile: folders, recently played, a random game, the menu, Apps, search, Edit Mode (the pen), and your gallery and music apps (Aves and Auxio for now).
+* **Favorites**: a bento of your favorite games and apps, with folders and a recently played view. Its nine-dot tile opens the launcher menu, a 3x3 grid that grows out of the tile: folders, recently played, a random game, the menu, Apps, search, Edit Mode (the pen), your gallery app (Aves for now) and [MinimaUI Music](#minimaui-music).
 * **All Games**: an XMB-style row of platforms with a column of covers under each one (16:9 covers).
 * **Apps**: your apps in pages, separate from the games, placed in any slot you like, with Vita-style bubble folders (see [Apps and folders](#apps-and-folders)).
 * **Search** (L2 + R2): type with MinimaUI's own on-screen keyboard (letters and a number pad), or with the touch screen.
-* **Edit Mode** (from the Customization menu, the pen in the launcher menu, holding an app icon or a game on All Games, or holding **Select** on one): rearrange favorites, platforms and apps; remove games from the library (and bring them back from the *Hidden Games* page of *Edit Current Platform*, in Edit Mode on All Games).
+* **Edit Mode** (from the Customization menu, the pen in the launcher menu, or holding **Select**): rearrange favorites, platforms and apps; remove games from the library (and bring them back from the *Hidden Games* page of *Edit Current Platform*, in Edit Mode on All Games).
 * **Per-game and per-platform emulators**: pick any installed app as the emulator, or go back to the original.
 * **Platform tiles** show the platform's logo from `MinimaUI/Platform Icons/` when it has one (named like the console, e.g. `Sony Playstation.png`), otherwise its name as text; give a platform its own title or image if you like. A platform shows on All Games while it has games (Android and Steam always); switch any platform on or off by hand in Customization (in Edit Mode on All Games or Favorites).
 * An optional animated XMB wave with its own blur and brightness on each page, background music, UI sounds, your own boot animation, settings backups, and an ambient clock.
+* **[MinimaUI Music](#minimaui-music)**: a music player in MinimaUI's own look, installed with it (its own icon).
 * Touch, buttons or both.
 
 # Supported platforms and emulators (for now)
@@ -141,10 +149,30 @@ Apps and folders sit in any slot of the Apps page (rows of 3, 4 and 3); gaps sta
 
 **Folders** are bubbles that show the apps inside in small. Make and fill them from the Start menu: *Edit Current App → Add To Folder* (pick a folder, or **+** for a new one named with the on-screen keyboard; it takes the app's place). In a folder the entry is *Remove From Folder*; on a bubble the menu offers *Rename Folder* and *Delete Folder*. A folder holds ten apps, in the same layout. **A** opens it (the bubble stretches into the folder, its apps growing out of their small places), **B** (or a tap outside) closes it.
 
+# MinimaUI Music
+A music player in MinimaUI's style, in the same app: one install gives you both icons. It plays the songs in the `Music` folder of your internal storage (not MinimaUI's own `MinimaUI/Music`; songs of 30 seconds or longer), keeps playing in the background with Android's media controls, and runs in its own process, so it never weighs on the launcher. Open it from its icon or the **Music** button in the launcher menu; while it plays, the launcher's status pill shows the song instead of the clock.
+
+* **All Songs**: your songs as a list, with the focused song's cover beside it. **Favorites**: the songs you picked, as a cover flow with the side covers turned. **Y** switches between them, and each plays (and shuffles) its own songs.
+* The **now-playing pill** under the songs grows into **Now Playing** (the cover, the title, a progress bar you can seek, and previous / play / next).
+
+| Button | What it does |
+|---|---|
+| D-pad | move (to the pill: right in All Songs, down in Favorites) |
+| **A** | play / pause the song, open the pill, press a button |
+| **B** | back (closes Now Playing, then leaves) |
+| **X** | shuffle |
+| **Y** | All Songs ⇄ Favorites |
+| **L1 / R1** | the previous / next letter (in Now Playing: previous / next song) |
+| **L2 + R2** | search, with MinimaUI's keyboard |
+| **Start** | play / pause |
+| **Select** | the menu |
+
+In Now Playing, **Up** from the buttons moves to the progress bar, where **Left / Right** seek. The **Select** menu has *Current Song* (add to or remove from Favorites), *Player* (view, hide duplicates, shuffle, repeat), *Background* (the wave on or off, or restore a saved `.xmb` wave) and *System* (menu sounds, rescan the music, hide the app's icon). The wave behind it is your custom wave, with the *Media* page's blur and brightness (see [The wave](#the-wave)), and it dims and rests after 30 seconds like MinimaUI.
+
 # The wave
 The first time you run MinimaUI the XMB wave is on, in the author's own look. *Start → Customization → XMB Wave* switches it between OFF, ORIGINAL (the original wave) and CUSTOM (the MinimaUI wave).
 
-With CUSTOM selected, press **X** on that row to **Customize** it. There is a page for each of All Games, Apps and Favorites, each with a **Blur** and a **Brightness** slider and a preview of the wave. At 0% brightness the wave isn't drawn behind that page at all, which also saves battery. Turn the pages with **L1 / R1**, the right stick, a swipe or the page dots. **X** rolls a new random wave, and **Y** saves the current one as a file in `MinimaUI/Backup/Custom Wave/`; restore one from *Backup / Restore*. The files are plain `key = value` text, so you can also fine-tune them by hand.
+With CUSTOM selected, press **X** on that row to **Customize** it. There is a page for each of All Games, Apps, Favorites and Media (MinimaUI Music, and the gallery to come), each with a **Blur** and a **Brightness** slider and a preview of the wave. At 0% brightness the wave isn't drawn behind that page at all, which also saves battery. Turn the pages with **L1 / R1**, the right stick, a swipe or the page dots. **X** rolls a new random wave, and **Y** saves the current one as a file in `MinimaUI/Backup/Custom Wave/`; restore one from *Backup / Restore*. The files are plain `key = value` text, so you can also fine-tune them by hand.
 
 Out of the box the wave is the author's own: sharp behind All Games, blurred and dimmer behind Apps, and at half brightness behind Favorites, where the dock becomes frosted glass over it. It fades out toward the bottom of the screen.
 

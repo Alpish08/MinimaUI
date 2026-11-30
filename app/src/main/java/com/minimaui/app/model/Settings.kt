@@ -208,6 +208,8 @@ class Settings(platforms: List<Platform>, private val store: LibraryStore) {
             ?.let { WavePageLook(it[0].coerceIn(0, 100), (100 - it[1]).coerceIn(0, 100)) }
             ?: WavePageLook(30, 50)
         WavePage.Favorites -> WavePageLook(0, 50)
+        // Behind the media apps: blurred and half as bright, like Apps (the music player's look before this page).
+        WavePage.Media -> WavePageLook(30, 50)
     }
 
     /** Rolls a new custom wave look (and shows it: the wave switches to CUSTOM). */
@@ -231,11 +233,11 @@ class Settings(platforms: List<Platform>, private val store: LibraryStore) {
 
     companion object {
         private const val KEY_XMB_WAVE = "xmbWave"
-        private const val KEY_WAVE = "waveConfig"
+        const val KEY_WAVE = "waveConfig" // also read by the music player (its wave)
         private const val WaveRibbonStyle = 2
         private const val WaveStyleCount = 3
         private const val KEY_WAVE_APPS = "waveApps"
-        private const val KEY_WAVE_LOOK = "waveLook."
+        const val KEY_WAVE_LOOK = "waveLook." // the Media page's is also read by the music player
         private const val KEY_WAVE_STYLE = "waveStyle"
         private const val KEY_TOUCH_GESTURES = "touchGestures"
         private const val KEY_UI_FPS = "uiFps"

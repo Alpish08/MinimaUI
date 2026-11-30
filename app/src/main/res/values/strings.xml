@@ -10,4 +10,5 @@
     <string name="wave_restored">Custom wave restored.</string>
     <string name="restore_failed">Couldn\'t restore from that file.</string>
     <string name="shortcut_added">Added to Steam: %1$s</string>
+    <string name="music_app_name">MinimaUI Music</string>
 </resources>

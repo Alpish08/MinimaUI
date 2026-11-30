@@ -2361,7 +2361,7 @@ class HomeState(
 private const val WaveSliderStep = 2
 
 private const val GalleryPackage = "deckers.thibault.aves"
-private const val MusicPackage = "com.minimaui.music" // MinimaUI Music, the companion player
+private val MusicPackage = com.minimaui.app.music.MusicActivity.ID // MinimaUI Music, the player inside this app
 
 /** How the launcher menu closes (see HomeState.moreClose). */
 enum class MoreClose { Morph, Instant }
