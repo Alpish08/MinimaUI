@@ -186,12 +186,11 @@ Out of the box the wave is the author's own: sharp behind All Games, blurred and
 </p>
 
 # Future Plans
-* More platforms and emulators (and a menu to add your own)
-* More emulator intents
-* A logo picker (instead of the MinimaUI logo)
-* Original default BGM
+* A logo picker (instead of the current workaround)
+* Original default BGM & menu sounds
 * UI polish
 * Dual-screen & non 16:9 display support
+* MinimaUI themed gallery app
 * And many more yet to come!
 
 # Feedback
