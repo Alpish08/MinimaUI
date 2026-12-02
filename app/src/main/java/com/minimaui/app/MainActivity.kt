@@ -267,8 +267,20 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_RESTART, false)) restartHome()
     }
 
+    // While MinimaUI Music (its own process) plays a song, the background music waits.
+    private val nowPlayingReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            bgm.setMusicPlaying(intent?.getStringExtra(com.minimaui.app.music.NowPlayingShare.EXTRA_TITLE) != null)
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, nowPlayingReceiver, android.content.IntentFilter(com.minimaui.app.music.NowPlayingShare.ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        bgm.setMusicPlaying(com.minimaui.app.music.NowPlayingShare.read(this) != null)
         bgm.setForeground(true)
     }
 
@@ -347,6 +359,7 @@ class MainActivity : ComponentActivity() {
             leftAt = SystemClock.elapsedRealtime()
         }
         bgm.setForeground(false)
+        unregisterReceiver(nowPlayingReceiver)
         super.onStop()
     }
 

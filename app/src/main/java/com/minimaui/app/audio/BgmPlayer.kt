@@ -13,7 +13,8 @@ import java.io.File
  * Loops the user's background track (or, in shuffle mode, plays the files of MinimaUI/Music in a random order, each once before
  * any repeats) while the frontend is on screen and the toggle is on.
  * Playback pauses (position kept) when the app leaves the foreground, e.g. while a game runs. The music fades
- * out as a game launches and fades back in when the frontend returns (or when it first starts).
+ * out as a game launches and fades back in when the frontend returns (or when it first starts). It also pauses while MinimaUI
+ * Music plays a song, and resumes where it left off afterwards.
  */
 class BgmPlayer(private val context: Context) {
     private var player: MediaPlayer? = null
@@ -29,6 +30,9 @@ class BgmPlayer(private val context: Context) {
     private var lastPlayed: String? = null
     private var failures = 0
     private var foreground = false
+    // MinimaUI Music is playing a song: the background music pauses (position kept) and picks up where it was once it stops.
+    private var musicPlaying = false
+    private val active get() = enabled && foreground && !musicPlaying
     private var volume = 1f
 
     // 0..1, animated: the music is faded by this on top of the user's volume.
@@ -102,6 +106,12 @@ class BgmPlayer(private val context: Context) {
         fadeTo(1f, FADE_IN_MS)
     }
 
+    fun setMusicPlaying(playing: Boolean) {
+        if (musicPlaying == playing) return
+        musicPlaying = playing
+        apply()
+    }
+
     fun setForeground(foreground: Boolean) {
         this.foreground = foreground
         apply()
@@ -120,7 +130,7 @@ class BgmPlayer(private val context: Context) {
             release()
             return
         }
-        if (!(enabled && foreground)) {
+        if (!active) {
             player?.takeIf { prepared && it.isPlaying }?.pause()
             fader?.cancel()
             return
@@ -174,15 +184,15 @@ class BgmPlayer(private val context: Context) {
                 setOnPreparedListener {
                     prepared = true
                     failures = 0
-                    if (enabled && foreground && (loadedShuffle == shuffle)) startWithFade(it)
+                    if (active && (loadedShuffle == shuffle)) startWithFade(it)
                 }
                 // A shuffled track that ends is followed by the next one.
-                if (!looping) setOnCompletionListener { if (enabled && foreground && shuffle) load() }
+                if (!looping) setOnCompletionListener { if (active && shuffle) load() }
                 setOnErrorListener { _, what, extra ->
                     Log.w(TAG, "Background music failed ($what/$extra)")
                     release()
                     // A file that can't be played is skipped (a few in a row means the folder is no use).
-                    if (!looping && shuffle && ++failures < MAX_FAILURES && enabled && foreground) load()
+                    if (!looping && shuffle && ++failures < MAX_FAILURES && active) load()
                     true
                 }
                 prepareAsync()

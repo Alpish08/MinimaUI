@@ -203,6 +203,7 @@ private const val CoverCorner = 50f
 // Like the iPod's Cover Flow: the focused cover faces you; the others turn toward the middle and stack closely on each side,
 // each a little further out. A cover between the middle and its first side place (while the flow glides) turns and moves part-way.
 private const val FlowCamera = 12f // how far the eye is from a turned cover (Compose units, times density): far enough that the turn reads without distortion
+private const val FlowEdgeFade = 22f // the gap between the third side cover's outer edge and the screen's edge (measured: it ends at 1898): idle covers stay whole, a moving one fades as it crosses
 private const val FlowSideX = 405f   // the first side cover's centre, from the middle
 private const val FlowSideGap = 180f // each further side cover
 private const val FlowSideScale = 0.84f
@@ -781,6 +782,24 @@ private fun CoverFlow(
     onDrag: (Int) -> Unit,
 ) {
     val visible = (target - 6..target + 6).filter { it in songs.indices }.sortedByDescending { abs(it - target) }
+    // The covers fade out at the screen's left and right edges (a short, sharp fade; only the covers, not the wave behind).
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val reach = FlowEdgeFade.dp.toPx()
+                drawRect(
+                    Brush.horizontalGradient(0f to Color.Black, 0.25f to Color.Black, 1f to Color.Transparent, startX = 0f, endX = reach),
+                    size = Size(reach, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut
+                )
+                drawRect(
+                    Brush.horizontalGradient(0f to Color.Transparent, 0.75f to Color.Black, 1f to Color.Black, startX = size.width - reach, endX = size.width),
+                    topLeft = Offset(size.width - reach, 0f), size = Size(reach, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut
+                )
+            }
+    ) {
     for (i in visible) key(songs[i].id) {
         val isFocused = i == target && focused
         val press = rememberPressScale(pressTick, isFocused)
@@ -803,6 +822,7 @@ private fun CoverFlow(
                     alpha = along(FlowAlphas, ad)
                 }
         )
+    }
     }
     // Touch: tap a cover to bring it to the middle (or play the one there), swipe to move along.
     Box(
