@@ -41,7 +41,7 @@ When nothing has been touched for 30 seconds the focus glow and the scrolling ti
 * **Edit Mode** (from the Customization menu, the pen in the launcher menu, or holding **Select**): rearrange favorites, platforms and apps; remove games from the library (and bring them back from the *Hidden Games* page of *Edit Current Platform*, in Edit Mode on All Games).
 * **Per-game and per-platform emulators**: pick any installed app as the emulator, or go back to the original.
 * **Platform tiles** show the platform's logo from `MinimaUI/Platform Icons/` when it has one (named like the console, e.g. `Sony Playstation.png`), otherwise its name as text; give a platform its own title or image if you like. A platform shows on All Games while it has games (Android and Steam always); switch any platform on or off by hand in Customization (in Edit Mode on All Games or Favorites).
-* An optional animated XMB wave with its own blur and brightness on each page, background music, UI sounds, your own boot animation, settings backups, and an ambient clock.
+* An optional animated XMB wave with its own blur and brightness on each page, background music, UI sounds, gentle vibration patterns, your own boot animation, settings backups, and an ambient clock.
 * **[MinimaUI Music](#minimaui-music)**: a music player in MinimaUI's own look, installed with it (its own icon).
 * Touch, buttons or both.
 
@@ -175,6 +175,9 @@ The first time you run MinimaUI the XMB wave is on, in the author's own look. *S
 With CUSTOM selected, press **X** on that row to **Customize** it. There is a page for each of All Games, Apps, Favorites and Media (MinimaUI Music, and the gallery to come), each with a **Blur** and a **Brightness** slider and a preview of the wave. At 0% brightness the wave isn't drawn behind that page at all, which also saves battery. Turn the pages with **L1 / R1**, the right stick, a swipe or the page dots. **X** rolls a new random wave, and **Y** saves the current one as a file in `MinimaUI/Backup/Custom Wave/`; restore one from *Backup / Restore*. The files are plain `key = value` text, so you can also fine-tune them by hand.
 
 Out of the box the wave is the author's own: sharp behind All Games, blurred and dimmer behind Apps, and at half brightness behind Favorites, where the dock becomes frosted glass over it. It fades out toward the bottom of the screen.
+
+# Vibration
+Soft vibration patterns go with what you do, if your device has a vibration motor: a quick rise as a folder or the search opens, a light thud at the end of a list or grid, a click as Edit Mode picks a tile up (a tick for each slot it moves, and a click as it lands), and a roulette run of slowing ticks for Random Game. In MinimaUI Music the cover flow turns with detents, L1 / R1 letter jumps give a double click, seeking ticks every 5 seconds, and the pill rises open into Now Playing. Set **Vibration** to FULL, SUBTLE or OFF on the first page of *Customization*; MinimaUI Music follows it.
 
 # Optional extras
 * **Volume and brightness bars** over other apps: MinimaUI has an accessibility service for this (Android Settings → Accessibility → MinimaUI). It's off until you enable it, and nothing else needs it. The same service also watches the Home button (that one key only, nothing else you press) so that **holding Home for 5 seconds restarts MinimaUI**, which replays the boot animation.

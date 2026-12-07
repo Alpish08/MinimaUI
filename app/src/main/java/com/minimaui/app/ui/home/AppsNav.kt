@@ -205,7 +205,6 @@ class AppsNav(
         if (!editMode() || library.tileAt(slotHere(s)) == null) return
         focusSlot(s)
         carryFrom = cursor
-        actions.haptic()
     }
 
     /** Edit Mode, touch: the carried thing is over [s]. */
@@ -288,7 +287,6 @@ class AppsNav(
         if (editMode()) {
             if (library.tileAt(cursor) != null) {
                 carryFrom = cursor
-                actions.haptic()
             } else {
                 actions.pickApps(cursor)
             }

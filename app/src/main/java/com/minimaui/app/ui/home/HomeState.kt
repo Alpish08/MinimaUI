@@ -121,6 +121,7 @@ class HomeState(
 
     /** A weak tick for page and platform changes; set by the UI. */
     var haptic: () -> Unit = {}
+    var feel: (com.minimaui.app.audio.Feel) -> Unit = {}
     var pageSound: () -> Unit = {}
     /** The menu sound, for opening the launcher menu by touch. */
     var menuSound: () -> Unit = {}
@@ -442,7 +443,10 @@ class HomeState(
                 // Straight into a random game from All Games, without saying which.
                 val all = visiblePlatforms.flatMap(library::gamesFor)
                 moreOpen = false
-                all.randomOrNull()?.let(actions.launchGame)
+                all.randomOrNull()?.let {
+                    feel(com.minimaui.app.audio.Feel.Random)
+                    actions.launchGame(it)
+                }
             }
             3 -> {
                 moreOpen = false
@@ -732,6 +736,7 @@ class HomeState(
         searchInstalled = actions.installedApps()
         searchOpen = true
         searchSound()
+        feel(com.minimaui.app.audio.Feel.SearchOpen)
     }
 
     fun updateSearch(text: String, cursor: Int = text.length) {
@@ -992,6 +997,7 @@ class HomeState(
                 MenuEntry("UI Smoothness [${settings.uiFps} fps]"),
                 MenuEntry("Boot Animation [${if (settings.bootVideoUri != null) "CUSTOM" else "DEFAULT"}]"),
                 MenuEntry("Idle Clock [${onOff(settings.ambientClock)}]"),
+                MenuEntry("Vibration [${Settings.VibrationLabels[settings.vibration]}]"),
             )
             1 -> listOf(
                 MenuEntry("Menu Sounds [${onOff(settings.menuSounds)}]"),
@@ -1449,7 +1455,6 @@ class HomeState(
         if (!nav.existsAt(flat)) return
         nav.focusAt(flat)
         held = true
-        haptic()
     }
 
     /** Edit Mode, touch: the picked-up tile is dragged over [slot] and takes that place. */
@@ -1482,7 +1487,6 @@ class HomeState(
         if (!editTouchable(HomeScreen.AllGames) || index !in visiblePlatforms.indices) return
         platformIndex = index
         held = true
-        haptic()
     }
 
     /** Edit Mode on All Games: the picked-up platform is dragged over platform [index] and takes its place in the row. */
@@ -1955,6 +1959,11 @@ class HomeState(
                     // Custom opens the video picker (it stays on the default one if none is picked); going back forgets the video.
                     4 -> if (settings.bootVideoUri == null) actions.pickBootVideo() else settings.setBootVideo(null)
                     5 -> settings.toggleAmbientClock()
+                    6 -> {
+                        settings.cycleVibration()
+                        com.minimaui.app.audio.Haptics.level = Settings.vibrationLevel(settings.vibration)
+                        feel(com.minimaui.app.audio.Feel.Lift)
+                    }
                 }
                 AudioPage -> when (menuAction) {
                     0 -> settings.toggleMenuSounds()

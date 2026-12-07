@@ -60,19 +60,48 @@ internal class Highlight(
 @Composable
 internal fun rememberHighlight(target: GlowRect?): Highlight {
     val last = remember { arrayOf(EmptyGlow) }
+    // A highlight that comes back after being hidden (a menu layer entered again) starts where it is going, instead of
+    // gliding over from wherever it was last time.
+    val hidden = remember { booleanArrayOf(true) }
+    val snap = target != null && hidden[0]
+    hidden[0] = target == null
     if (target != null) last[0] = target
     val rect = last[0]
     val spec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
     return Highlight(
-        x = animateFloatAsState(rect.x, spec, label = "hlX"),
-        y = animateFloatAsState(rect.y, spec, label = "hlY"),
-        width = animateFloatAsState(rect.width, spec, label = "hlW"),
-        height = animateFloatAsState(rect.height, spec, label = "hlH"),
-        corner = animateFloatAsState(rect.corner, spec, label = "hlCorner"),
+        x = glide(rect.x, snap, spec),
+        y = glide(rect.y, snap, spec),
+        width = glide(rect.width, snap, spec),
+        height = glide(rect.height, snap, spec),
+        corner = glide(rect.corner, snap, spec),
         fade = animateFloatAsState(if (target != null) 1f else 0f, tween(180), label = "hlFade"),
         targetX = rect.x,
         targetY = rect.y,
     )
+}
+
+/** [value], animated with [spec]; [snap] jumps straight to it. */
+@Composable
+private fun glide(value: Float, snap: Boolean, spec: androidx.compose.animation.core.AnimationSpec<Float>): State<Float> {
+    val a = remember { androidx.compose.animation.core.Animatable(value) }
+    // Until the snap has run (a frame later), the new place is shown already, so the old one never flashes up.
+    val jumpTo = remember { floatArrayOf(Float.NaN) }
+    if (snap) jumpTo[0] = value
+    androidx.compose.runtime.LaunchedEffect(value, snap) {
+        if (snap) {
+            a.snapTo(value)
+            jumpTo[0] = Float.NaN
+        } else {
+            // A snap cut short by the next frame still lands first.
+            jumpTo[0].takeUnless { it.isNaN() }?.let { a.snapTo(it); jumpTo[0] = Float.NaN }
+            a.animateTo(value, spec)
+        }
+    }
+    return remember {
+        object : State<Float> {
+            override val value: Float get() = a.value.let { v -> jumpTo[0].takeUnless { it.isNaN() } ?: v }
+        }
+    }
 }
 
 private fun Modifier.placeHighlight(h: Highlight, inflate: Float): Modifier = layout { measurable, constraints ->

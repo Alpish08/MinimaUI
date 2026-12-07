@@ -12,6 +12,9 @@ import com.minimaui.app.data.LibraryStore
 /** User-adjustable app settings shown in the start menu. */
 class Settings(platforms: List<Platform>, private val store: LibraryStore) {
     var menuSounds by mutableStateOf(store.loadFlag(KEY_MENU_SOUNDS, true))
+    /** The vibration patterns: 0 OFF, 1 SUBTLE, 2 FULL (also read by the music player). */
+    var vibration by mutableIntStateOf(store.loadString(KEY_VIBRATION)?.toIntOrNull()?.coerceIn(0, 2) ?: 2)
+        private set
     /** The analog clock over the dimmed idle screen. */
     var ambientClock by mutableStateOf(store.loadFlag(KEY_AMBIENT_CLOCK, true))
         private set
@@ -215,6 +218,12 @@ class Settings(platforms: List<Platform>, private val store: LibraryStore) {
     /** Rolls a new custom wave look (and shows it: the wave switches to CUSTOM). */
     fun randomizeWave() = applyWave(wave.randomized())
 
+    /** FULL -> SUBTLE -> OFF -> FULL. */
+    fun cycleVibration() {
+        vibration = (vibration + 2) % 3
+        store.saveString(KEY_VIBRATION, vibration.toString())
+    }
+
     fun toggleMenuSounds() {
         menuSounds = !menuSounds
         store.saveFlag(KEY_MENU_SOUNDS, menuSounds)
@@ -243,6 +252,11 @@ class Settings(platforms: List<Platform>, private val store: LibraryStore) {
         private const val KEY_UI_FPS = "uiFps"
         val UiFpsChoices = listOf(60, 120)
         private const val KEY_MENU_SOUNDS = "menuSounds"
+        const val KEY_VIBRATION = "vibration" // also read by the music player
+        val VibrationLabels = listOf("OFF", "SUBTLE", "FULL")
+
+        /** The [com.minimaui.app.audio.Haptics.level] for a Vibration setting. */
+        fun vibrationLevel(setting: Int) = when (setting) { 0 -> 0f; 1 -> com.minimaui.app.audio.Haptics.Subtle; else -> 1f }
         private const val KEY_AMBIENT_CLOCK = "ambientClock"
         private const val KEY_BACKGROUND_MUSIC = "backgroundMusic"
         private const val KEY_SHUFFLE_MUSIC = "shuffleMusic"

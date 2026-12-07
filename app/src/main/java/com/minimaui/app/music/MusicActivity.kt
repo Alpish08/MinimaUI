@@ -71,6 +71,10 @@ class MusicActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // MinimaUI's Vibration setting (saved by the launcher's process).
+        Haptics.level = com.minimaui.app.model.Settings.vibrationLevel(
+            com.minimaui.app.data.LibraryStore.readFresh(this, com.minimaui.app.model.Settings.KEY_VIBRATION)?.toIntOrNull() ?: 2
+        )
         scheduleDim()
     }
 

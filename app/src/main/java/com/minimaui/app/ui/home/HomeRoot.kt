@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalView
 import android.view.InputDevice
 import android.view.MotionEvent
 import com.minimaui.app.audio.Haptics
+import com.minimaui.app.audio.Feel
 import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,6 +191,30 @@ fun HomeRoot(
     val view = LocalView.current
     val haptics = remember { Haptics(context) }
     state.haptic = haptics::tick
+    state.feel = haptics::play
+    LaunchedEffect(settings.vibration) { Haptics.level = Settings.vibrationLevel(settings.vibration) }
+    // Edit Mode picking up, moving and putting down, and a folder opening (by button or touch), each have their feel.
+    LaunchedEffect(Unit) {
+        var last: Triple<Boolean, Int, Boolean>? = null
+        snapshotFlow {
+            Triple(
+                state.held || state.appsNav.carrying,
+                state.cursorSignature,
+                state.favView is FavView.Folder || state.appsNav.openFolderId != null,
+            )
+        }.collect { now ->
+            val before = last
+            last = now
+            if (before == null) return@collect
+            val (carrying, spot, folder) = now
+            when {
+                carrying && !before.first -> haptics.play(Feel.Lift)
+                !carrying && before.first -> haptics.play(Feel.Drop)
+                carrying && spot != before.second -> haptics.play(Feel.Shift)
+            }
+            if (folder && !before.third) haptics.play(Feel.FolderOpen)
+        }
+    }
     state.pageSound = { if (settings.menuSounds) uiSounds.play(Sfx.PageSwitch) }
     state.confirmSound = { if (settings.menuSounds) uiSounds.play(Sfx.CancelConfirm) }
     state.menuSound = { if (settings.menuSounds) uiSounds.play(Sfx.Menu) }
@@ -453,6 +478,7 @@ fun HomeRoot(
                         val edgeSound = handled && atEdge && !idleBack && event.nativeKeyEvent.repeatCount == 0 && !typingBefore &&
                             !keyboardBefore && state.detailsGame == null
                         if (EdgeSoundOn && edgeSound && settings.menuSounds) uiSounds.play(Sfx.Edge)
+                        if (edgeSound) haptics.play(Feel.Edge)
                         if (handled && !silent && settings.menuSounds) {
                             val overlay = state.overlayOpen
                             when {

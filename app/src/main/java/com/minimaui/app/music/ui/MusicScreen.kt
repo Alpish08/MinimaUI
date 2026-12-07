@@ -368,6 +368,7 @@ private fun PlayerScreen(
     fun expand() {
         if (current == null) return
         sounds.play(Sfx.CancelConfirm) // as opening an Apps folder
+        haptics.play(com.minimaui.app.audio.Feel.PillOpen)
         zone = Zone.Controls
         control = 1
         scope.launch { morph.animateTo(1f, tween(450, easing = EaseInOut)) }
@@ -387,8 +388,14 @@ private fun PlayerScreen(
     fun seekBy(ms: Long) {
         val c = controller ?: return
         val d = c.duration.takeIf { it > 0 } ?: return
-        c.seekTo((c.currentPosition + ms).coerceIn(0L, d - 500L))
+        val from = c.currentPosition
+        c.seekTo((from + ms).coerceIn(0L, d - 500L))
         state.position = c.currentPosition
+        // A low tick for each step; reaching the song's start is a firmer click (and pushing on past it, nothing).
+        when {
+            c.currentPosition == 0L && from > 0L -> haptics.play(com.minimaui.app.audio.Feel.SeekStart)
+            c.currentPosition != from -> haptics.play(com.minimaui.app.audio.Feel.SeekStep)
+        }
     }
     fun setLayout(to: Layout) {
         layout = to
@@ -397,13 +404,18 @@ private fun PlayerScreen(
         if (songsOf(to).isEmpty() && zone == Zone.Browse && current != null) zone = Zone.Pill
     }
     /** Moves along the songs, at most once every [ListStepMs] / [FlowStepMs] while a direction is held. */
-    fun move(to: Int, repeat: Boolean = false) {
+    fun move(to: Int, repeat: Boolean = false, jump: Boolean = false) {
         if (songs.isEmpty()) return
         val now = SystemClock.uptimeMillis()
         val gap = if (layout == Layout.List) ListStepMs else FlowStepMs
         if (repeat && now - lastMove[0] < gap) return
         val clamped = to.coerceIn(0, songs.lastIndex)
-        if (clamped != target) { setTarget(clamped); lastMove[0] = now; sounds.play(Sfx.Navigate) }
+        if (clamped != target) {
+            setTarget(clamped); lastMove[0] = now; sounds.play(Sfx.Navigate)
+            // The cover flow turns like a wheel with detents; a letter jump is a double click.
+            if (jump) haptics.play(com.minimaui.app.audio.Feel.LetterJump)
+            else if (layout == Layout.Flow) haptics.play(com.minimaui.app.audio.Feel.Detent)
+        }
     }
     /** L1 / R1: the first song of the previous / next letter (or, going back from inside a letter, the first song of this one). */
     fun letterStart(from: Int, dir: Int): Int {
@@ -528,7 +540,7 @@ private fun PlayerScreen(
         }
         // L2 + R2 together open the search (from the songs or the pill).
         if ((k == Key.ButtonL2 || k == Key.ButtonR2) && !repeat) {
-            if (Key.ButtonL2 in held && Key.ButtonR2 in held && zone != Zone.Controls && zone != Zone.Seek) search.open(library)
+            if (Key.ButtonL2 in held && Key.ButtonR2 in held && zone != Zone.Controls && zone != Zone.Seek) { search.open(library); haptics.play(com.minimaui.app.audio.Feel.SearchOpen) }
             return true
         }
         // The way along the songs, and the way to the pill, depend on the layout.
@@ -540,8 +552,8 @@ private fun PlayerScreen(
             Zone.Browse -> when {
                 k == prev -> move(target - 1, repeat)
                 k == next -> move(target + 1, repeat)
-                k == Key.ButtonL1 -> move(letterStart(target, -1), repeat)
-                k == Key.ButtonR1 -> move(letterStart(target, 1), repeat)
+                k == Key.ButtonL1 -> move(letterStart(target, -1), repeat, jump = true)
+                k == Key.ButtonR1 -> move(letterStart(target, 1), repeat, jump = true)
                 k == toPill -> if (current != null && !repeat) focusZone(Zone.Pill)
                 confirm && !repeat -> if (songs.isNotEmpty()) { sounds.play(Sfx.CancelConfirm); pressTick++; play(target) }
                 k == Key.ButtonX && !repeat -> if (songs.isNotEmpty()) { sounds.play(Sfx.CancelConfirm); shuffleAll() }
