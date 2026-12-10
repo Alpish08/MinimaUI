@@ -75,6 +75,8 @@ The PS1, PS3, Xbox 360, GameCube, Wii, N64, DS, Game Boy, SNES / NES and Dreamca
 
 You can send any ROM game to a different emulator: *Start menu → Edit Current Game → Custom Emulator* (one game), or in the platform Edit Mode *Edit Current Platform → Default Emulator* (the whole platform). Press X on either to go back to the original.
 
+A game can also be listed under a different platform: *Start menu → Edit Current Game → Move To Platform* (handy for an Android port of a console game). It still starts the same way; only where it shows changes. Press X on it to move it back.
+
 MinimaUI does not include any games, BIOS files, emulators or artwork of the platforms. You bring your own.
 
 # Installation
@@ -102,7 +104,7 @@ MinimaUI does not include any games, BIOS files, emulators or artwork of the pla
 | **M1 / M2** | send a ripple through the wave |
 
 The **Start menu** has four pages:
-* **Edit Current Game** (or Platform / App): title, cover image (**X** on it goes back to the original), favorite, folder, custom emulator and remove from library (for a platform: icon, title and default emulator, and a second page listing the hidden games).
+* **Edit Current Game** (or Platform / App): title, cover image (**X** on it goes back to the original), favorite, folder, custom emulator, move to platform and remove from library (for a platform: icon, title and default emulator, and a second page listing the hidden games).
 * **Customization**: XMB wave, touch, **Edit Mode**, UI smoothness (60 / 120 Hz), **Boot Animation**, **Idle Clock**, sounds, music and volume, and (in Edit Mode on All Games or Favorites) which platforms are shown.
 * **ROMs Folder(s)**: your ROM folders (**X** removes one, **Y** rescans).
 * **Backup / Restore**: save and restore all settings.

@@ -26,4 +26,9 @@ data class GameEntry(
     val customEmulator: String? = null,
     /** The emulator the user chose for the game's whole platform (used when the game has no emulator of its own), or null. */
     val platformEmulator: String? = null,
-)
+    /** The platform the user moved the game to (it is listed there, but still starts the way its own platform does), or null. */
+    val movedTo: String? = null,
+) {
+    /** The platform the game is listed under: where the user moved it, else its own. */
+    val shownPlatformId: String get() = movedTo ?: platformId
+}

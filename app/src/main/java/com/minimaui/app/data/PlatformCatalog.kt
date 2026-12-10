@@ -17,7 +17,7 @@ object PlatformCatalog {
         Platform("windows", "Windows", 135f / 640f),
         // The proportions are those of the icons in MinimaUI/Platform Icons (see iconNames).
         Platform("ps1", "PS1", 383f / 1920f),
-        Platform("ps3", "PS3", 699f / 1920f),
+        Platform("ps3", "PS3", 410f / 1920f), // the PS3 mark alone (the icon is cropped above its "PlayStation 3" line)
         Platform("gc", "GameCube", 434f / 1921f),
         Platform("wii", "Wii", 919f / 1920f),
         Platform("n64", "N64", 428f / 1434f),

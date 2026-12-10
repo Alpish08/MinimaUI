@@ -40,6 +40,9 @@ class Library(
     private val platformEmulators = mutableStateMapOf<String, String>()
     private val xmbCoverOverrides = mutableStateMapOf<String, String>()
     private val removedIds = mutableStateListOf<String>()
+    /** Games the user moved to another platform: game id to the platform it is listed under. */
+    private val platformMoves = mutableStateMapOf<String, String>()
+    private var scanned: List<GameEntry> = emptyList()
     private val playTimes = mutableStateMapOf<String, Long>()
     private val lastPlayed = mutableStateMapOf<String, Long>()
     val folders = mutableStateListOf<Folder>()
@@ -53,6 +56,7 @@ class Library(
         platformIcons.putAll(store.loadStringsWithPrefix(PLATFORM_ICON_PREFIX))
         platformTitles.putAll(store.loadStringsWithPrefix(PLATFORM_TITLE_PREFIX))
         platformEmulators.putAll(store.loadStringsWithPrefix(PLATFORM_EMULATOR_PREFIX))
+        platformMoves.putAll(store.loadStringsWithPrefix(MOVE_PREFIX))
         xmbCoverOverrides.putAll(store.loadStringsWithPrefix(XMB_COVER_PREFIX))
         removedIds.addAll(store.loadList(KEY_REMOVED))
         store.loadStringsWithPrefix(PLAY_PREFIX).forEach { (id, millis) -> millis.toLongOrNull()?.let { playTimes[id] = it } }
@@ -64,9 +68,27 @@ class Library(
 
     /** Replaces the catalogue with the result of a ROM scan. */
     fun setGames(games: List<GameEntry>) {
+        scanned = games
         gamesById = games.associateBy { it.id }
-        gamesByPlatform = games.groupBy { it.platformId }
+        regroup()
     }
+
+    private fun regroup() {
+        gamesByPlatform = scanned.groupBy { platformMoves[it.id] ?: it.platformId }
+    }
+
+    /** Lists the game under [platformId] instead of its own platform (null moves it back); it still starts as before. */
+    fun moveGame(id: String, platformId: String?) {
+        val own = gamesById[id]?.platformId
+        if (platformId == null || platformId == own) platformMoves.remove(id) else platformMoves[id] = platformId
+        store.saveString(MOVE_PREFIX + id, platformMoves[id])
+        regroup()
+    }
+
+    fun movedTo(id: String): String? = platformMoves[id]
+
+    /** The platform the game was found on (where it starts from), whatever it is listed under. */
+    fun ownPlatformOf(id: String): String? = gamesById[id]?.platformId
 
     /** Favorites in the user's order. */
     val favorites: List<GameEntry>
@@ -75,7 +97,7 @@ class Library(
     /** The games launched most recently (newest first) that are still in the library and on one of [platformIds]. */
     fun recentGames(platformIds: Set<String>, limit: Int): List<GameEntry> =
         gamesById.values
-            .filter { it.id !in removedIds && it.platformId in platformIds && lastPlayedMillis(it.id) > 0L }
+            .filter { it.id !in removedIds && (platformMoves[it.id] ?: it.platformId) in platformIds && lastPlayedMillis(it.id) > 0L }
             .sortedByDescending { lastPlayedMillis(it.id) }
             .take(limit)
             .map(::resolve)
@@ -83,7 +105,7 @@ class Library(
     /** The games in [folder], in the folder's order (ones that left the library are skipped). */
     fun folderGames(folderId: String, platformIds: Set<String>): List<GameEntry> =
         folders.firstOrNull { it.id == folderId }?.gameIds.orEmpty()
-            .mapNotNull { id -> gamesById[id]?.takeIf { it.id !in removedIds && it.platformId in platformIds }?.let(::resolve) }
+            .mapNotNull { id -> gamesById[id]?.takeIf { it.id !in removedIds && (platformMoves[it.id] ?: it.platformId) in platformIds }?.let(::resolve) }
 
     fun createFolder(name: String): Folder {
         val folder = Folder("f" + System.currentTimeMillis().toString(36), name, emptyList())
@@ -298,6 +320,7 @@ class Library(
         xmbCoverUri = xmbCoverOverrides[game.id],
         customEmulator = emulatorOverrides[game.id],
         platformEmulator = platformEmulators[game.platformId],
+        movedTo = platformMoves[game.id],
     )
 
     private companion object {
@@ -307,6 +330,7 @@ class Library(
         const val PLATFORM_ICON_PREFIX = "platformicon."
         const val PLATFORM_TITLE_PREFIX = "platformtitle."
         const val PLATFORM_EMULATOR_PREFIX = "platformemulator."
+        const val MOVE_PREFIX = "movedto."
         const val KEY_REMOVED = "removedGames"
         const val PLAY_PREFIX = "playtime."
         const val LAST_PLAYED_PREFIX = "lastplayed."

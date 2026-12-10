@@ -862,7 +862,8 @@ fun HomeRoot(
                     onTapRow = state::tapFolder,
                     onTapOutside = { state.back() },
                     onStepRows = state::touchFolderStep,
-                    onSeekRows = state::touchFolderSeek
+                    onSeekRows = state::touchFolderSeek,
+                    plusRow = state.folderPickerPlusRow
                 )
             }
         }

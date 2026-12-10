@@ -76,10 +76,13 @@ fun FolderChooser(
     onTapOutside: () -> Unit = {},
     onStepRows: (Int) -> Unit = {},
     onSeekRows: (Float) -> Unit = {},
+    /** The small "+" row at the end that makes a new folder (not there when the list isn't of folders). */
+    plusRow: Boolean = true,
 ) {
     val density = LocalDensity.current.density
     // The folders, then a small "+" row at the end (index names.size) that makes a new one.
-    val rowCount = names.size + 1
+    val rowCount = names.size + if (plusRow) 1 else 0
+    fun isPlusRow(i: Int) = plusRow && i == names.size
     // Scrolls only as far as needed to keep the selected row on screen; rows at the ends fade.
     val holder = remember { floatArrayOf(0f) }
     if (selected < holder[0]) holder[0] = selected.toFloat()
@@ -93,10 +96,10 @@ fun FolderChooser(
         (RowsY + (rowsNow - 1) * RowPitch + RowH + ChooserBottom).dp, tween(300, easing = com.minimaui.app.ui.components.EaseInOut), label = "chooserH"
     )
 
-    fun widthOf(i: Int, grow: Float) = if (i == names.size) PlusRowW + grow * 0.3f else RowBase + grow
+    fun widthOf(i: Int, grow: Float) = if (isPlusRow(i)) PlusRowW + grow * 0.3f else RowBase + grow
     fun rowRect(i: Int, grow: Float): GlowRect {
         val w = widthOf(i, grow)
-        val h = if (i == names.size) PlusRowH else RowH
+        val h = if (isPlusRow(i)) PlusRowH else RowH
         return GlowRect(PanelW / 2f - w / 2f, RowsY + (i - top) * RowPitch + (RowH - h) / 2f, w, h)
     }
     val focusRect = rowRect(selected, RowGrow)
@@ -151,7 +154,7 @@ fun FolderChooser(
                 val fade = minOf(slot + 1f, RowsShown - slot).coerceIn(0f, 1f)
                 val active = i == selected
                 val grow = gradualGrowth(i - selectedPosition, RowGrow)
-                val isPlus = i == names.size
+                val isPlus = isPlusRow(i)
                 val w = widthOf(i, grow)
                 val h = if (isPlus) PlusRowH else RowH
                 key(i) {

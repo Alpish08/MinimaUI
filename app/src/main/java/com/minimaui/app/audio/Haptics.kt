@@ -40,7 +40,7 @@ class Haptics(context: Context) {
 
     fun tick() {
         if (level <= 0f || !gap()) return
-        vibrate(longArrayOf(10), intArrayOf(91))
+        vibrate(longArrayOf(10), intArrayOf(115))
     }
 
     fun play(feel: Feel) {
@@ -79,9 +79,11 @@ class Haptics(context: Context) {
 
         /** Each pattern as segments of (milliseconds, amplitude 0..255); 0 is a pause. */
         private fun pattern(feel: Feel): Pair<LongArray, IntArray> = when (feel) {
-            // Kept near the page tick's strength (10 ms at 91), so none of them stands out much more than it.
+            // Kept near the page tick's strength (10 ms at 115), so none of them stands out much more than it.
             Feel.Random -> roulette()
-            Feel.FolderOpen, Feel.PillOpen -> ramp(30, 100, steps = 6, stepMs = 15)
+            // At this strength the motor is felt by how long it runs more than how hard, so these are short as well as soft.
+            Feel.FolderOpen -> ramp(15, 50, steps = 3, stepMs = 15)
+            Feel.PillOpen -> ramp(30, 100, steps = 6, stepMs = 15)
             Feel.Edge -> seg(18L to 105)
             Feel.Lift -> seg(14L to 140)
             Feel.Drop -> seg(10L to 120, 45L to 0, 7L to 70)
@@ -89,7 +91,7 @@ class Haptics(context: Context) {
             Feel.Detent -> seg(9L to 85)
             Feel.LetterJump -> seg(10L to 120, 60L to 0, 10L to 120)
             Feel.SeekStart -> seg(14L to 130)
-            Feel.SearchOpen -> ramp(30, 90, steps = 4, stepMs = 15) + seg(30L to 0, 9L to 110)
+            Feel.SearchOpen -> ramp(15, 45, steps = 2, stepMs = 15) + seg(30L to 0, 6L to 55)
         }
 
         private fun seg(vararg parts: Pair<Long, Int>) = LongArray(parts.size) { parts[it].first } to IntArray(parts.size) { parts[it].second }

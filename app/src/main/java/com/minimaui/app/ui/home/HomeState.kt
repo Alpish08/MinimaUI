@@ -48,7 +48,7 @@ enum class MenuContext { Favorites, AllGames, Apps }
 enum class LevelKind { Volume, Brightness }
 
 enum class EditItem {
-    EditTitle, SelectCover, ToggleFavorite, AddToFolder, CustomEmulator, RemoveFromLibrary, EditMode, EditAppTitle, HideApp,
+    EditTitle, SelectCover, ToggleFavorite, AddToFolder, CustomEmulator, MovePlatform, RemoveFromLibrary, EditMode, EditAppTitle, HideApp,
     AppToFolder, RenameAppFolder, DeleteAppFolder,
     PlatformIcon, PlatformTitle, PlatformEmulator,
 }
@@ -291,7 +291,7 @@ class HomeState(
 
     /** Favorites of platforms that are shown (the others stay remembered, just not shown). */
     val favorites: List<GameEntry> by derivedStateOf {
-        library.favorites.filter { platformShown(it.platformId) }
+        library.favorites.filter { platformShown(it.shownPlatformId) }
     }
     val apps: List<AppEntry> by derivedStateOf { appLibrary.apps }
 
@@ -317,7 +317,35 @@ class HomeState(
     /** When picking a folder of the Apps page for an app: that app's id (the list then shows the Apps page's folders). */
     private var folderPickerAppId by mutableStateOf<String?>(null)
     /** How many folders the folder list shows (the "+" row comes after them). */
-    private val folderCount: Int get() = if (folderPickerAppId != null) appLibrary.folders.size else library.folders.size
+    private val folderCount: Int
+        get() = when {
+            movePickerGameId != null -> moveChoices.size
+            folderPickerAppId != null -> appLibrary.folders.size
+            else -> library.folders.size
+        }
+
+    /** Move To Platform: the folder list shows the platforms instead (no "+" row), for this game. */
+    private var movePickerGameId by mutableStateOf<String?>(null)
+    val folderPickerPlusRow: Boolean get() = movePickerGameId == null
+    /** The last row the folder list can focus. */
+    private val folderLastRow: Int get() = if (movePickerGameId != null) maxOf(folderCount - 1, 0) else folderCount
+
+    /** The platforms a game can be moved to: every one but the one it is listed under, in the menu's order. */
+    private val moveChoices: List<Platform>
+        get() {
+            val here = movePickerGameId?.let { id -> library.movedTo(id) ?: library.ownPlatformOf(id) }
+            return menuPlatforms.filter { it.id != here }
+        }
+
+    private fun platformLabel(platform: Platform) = library.platformTitle(platform) ?: platform.menuLabel
+
+    /** Lists the game under its own platform again. */
+    private fun moveBack(id: String) {
+        library.moveGame(id, null)
+        clampSelections()
+        val own = library.ownPlatformOf(id)
+        showToast("Moved back to ${library.platforms.firstOrNull { it.id == own }?.let(::platformLabel) ?: "its platform"}")
+    }
     var newFolderEntry by mutableStateOf(false)
         private set
 
@@ -377,11 +405,22 @@ class HomeState(
             is FavView.Folder -> library.folders.firstOrNull { it.id == v.id }?.name
         }
 
-    val folderNames: List<String> get() = if (folderPickerAppId != null) appLibrary.folders.map { it.name } else library.folders.map { it.name }
-    val folderPickerTitle: String get() = if (folderPickerGameId != null || folderPickerAppId != null) "Add To Folder" else "Folders"
+    val folderNames: List<String>
+        get() = when {
+            movePickerGameId != null -> moveChoices.map(::platformLabel)
+            folderPickerAppId != null -> appLibrary.folders.map { it.name }
+            else -> library.folders.map { it.name }
+        }
+    val folderPickerTitle: String
+        get() = if (movePickerGameId != null) "Move To Platform" else if (folderPickerGameId != null || folderPickerAppId != null) "Add To Folder" else "Folders"
     val moreHints = listOf(ControlHint("A", "Enter"), ControlHint("B", "Back"))
     val folderHints: List<ControlHint>
         get() = when {
+            // Like the emulator picker's "X - Remove": X lists a moved game under its own platform again.
+            movePickerGameId != null -> listOfNotNull(
+                ControlHint("X", "Move Back").takeIf { movePickerGameId?.let(library::movedTo) != null },
+                ControlHint("A", "Move"), ControlHint("B", "Back")
+            )
             folderPickerGameId != null -> listOf(ControlHint("A", "Add / Remove"), ControlHint("B", "Back"))
             folderPickerAppId != null ->
                 listOf(ControlHint("A", if (folderIndex < folderCount) "Add" else "New Folder"), ControlHint("B", "Back"))
@@ -491,17 +530,24 @@ class HomeState(
     private fun openFolderPicker(gameId: String?, appId: String? = null) {
         folderPickerGameId = gameId
         folderPickerAppId = appId
+        movePickerGameId = null
         folderIndex = 0
         folderPickerOpen = true
     }
 
     private fun onFolderKey(key: Key, isRepeat: Boolean): Boolean {
-        // The folders, then a "+" row for a new one.
-        val count = folderCount + 1
+        // The folders, then a "+" row for a new one (moving a game, just the platforms).
         when (key) {
             Key.DirectionUp -> folderIndex = (folderIndex - 1).coerceAtLeast(0)
-            Key.DirectionDown -> folderIndex = (folderIndex + 1).coerceAtMost(count - 1)
+            Key.DirectionDown -> folderIndex = (folderIndex + 1).coerceAtMost(folderLastRow)
             Key.ButtonA, Key.Enter, Key.DirectionCenter -> if (!isRepeat) chooseFolder(folderIndex)
+            Key.ButtonX -> if (!isRepeat && movePickerGameId != null) {
+                val id = movePickerGameId
+                if (id != null && library.movedTo(id) != null) {
+                    folderPickerOpen = false
+                    moveBack(id)
+                }
+            }
             Key.ButtonX -> if (!isRepeat && folderPickerGameId == null && folderPickerAppId == null && folderIndex in library.folders.indices) {
                 val folder = library.folders[folderIndex]
                 library.deleteFolder(folder.id)
@@ -516,6 +562,14 @@ class HomeState(
 
     fun chooseFolder(index: Int) {
         folderIndex = index
+        movePickerGameId?.let { id ->
+            val platform = moveChoices.getOrNull(index) ?: return
+            folderPickerOpen = false
+            library.moveGame(id, platform.id)
+            clampSelections()
+            showToast("Moved to ${platformLabel(platform)}")
+            return
+        }
         folderPickerAppId?.let { appId ->
             val appFolder = appLibrary.folders.getOrNull(index)
             if (appFolder == null) {
@@ -885,7 +939,7 @@ class HomeState(
     }
 
     fun platformName(game: GameEntry): String =
-        library.platforms.firstOrNull { it.id == game.platformId }?.menuLabel ?: game.platformId
+        library.platforms.firstOrNull { it.id == game.shownPlatformId }?.menuLabel ?: game.shownPlatformId
 
     private val activeNav: GridNav?
         get() = when (screen) {
@@ -958,7 +1012,8 @@ class HomeState(
                     // The custom emulator is for ROM files and GameHub-listed Steam games (which a Steam launcher can start instead); shortcuts and Android games start through their own app.
                     listOfNotNull(
                         EditItem.EditTitle, EditItem.SelectCover, EditItem.ToggleFavorite, EditItem.AddToFolder,
-                        EditItem.CustomEmulator.takeIf { menuGame?.fileUri != null || menuGame?.shortcutId?.startsWith(GameHubGames.PREFIX) == true }, EditItem.RemoveFromLibrary
+                        EditItem.CustomEmulator.takeIf { menuGame?.fileUri != null || menuGame?.shortcutId?.startsWith(GameHubGames.PREFIX) == true },
+                        EditItem.MovePlatform, EditItem.RemoveFromLibrary
                     )
                 } else {
                     emptyList()
@@ -1020,7 +1075,9 @@ class HomeState(
             }
             return when (menuCategory) {
                 MenuCategory.EditGame ->
-                    if (canRemoveEditItem(editItems.getOrNull(menuAction))) listOf(ControlHint("X", "Remove")) + base else base
+                    editItems.getOrNull(menuAction).let { item ->
+                        if (canRemoveEditItem(item)) listOf(ControlHint("X", if (item == EditItem.MovePlatform) "Move Back" else "Remove")) + base else base
+                    }
                 MenuCategory.RomFolders ->
                     // The + at the end of the list has no folder to remove.
                     (if (menuAction < settings.romFolders.size) listOf(ControlHint("X", "Remove Selected Folder")) else emptyList()) +
@@ -1044,6 +1101,7 @@ class HomeState(
         val platform = visiblePlatforms.getOrNull(selectedPlatformIndex)
         return when (item) {
             EditItem.CustomEmulator -> menuGame?.customEmulator != null
+            EditItem.MovePlatform -> menuGame?.movedTo != null
             EditItem.SelectCover -> menuGame?.let { library.customCover(it.id, menuContext == MenuContext.AllGames) } != null
             EditItem.PlatformIcon -> platform != null && library.customPlatformIcon(platform) != null
             EditItem.PlatformTitle -> platform != null && library.platformTitle(platform) != null
@@ -1066,6 +1124,7 @@ class HomeState(
         }
         EditItem.AddToFolder -> if (openFolder != null) "Remove From Folder" else "Add To Folder"
         EditItem.CustomEmulator -> "Custom Emulator"
+        EditItem.MovePlatform -> "Move To Platform"
         EditItem.RemoveFromLibrary -> "Remove From Library"
         EditItem.EditMode -> if (editMode) "Exit Edit Mode" else "Edit Mode"
         EditItem.PlatformIcon -> "Select Platform Icon"
@@ -1744,11 +1803,11 @@ class HomeState(
     }
 
     fun touchFolderStep(delta: Int) {
-        if (folderPickerOpen && !newFolderEntry) folderIndex = (folderIndex + delta).coerceIn(0, folderCount)
+        if (folderPickerOpen && !newFolderEntry) folderIndex = (folderIndex + delta).coerceIn(0, folderLastRow)
     }
 
     fun touchFolderSeek(fraction: Float) {
-        if (folderPickerOpen && !newFolderEntry) folderIndex = (fraction * folderCount).roundToInt().coerceIn(0, folderCount)
+        if (folderPickerOpen && !newFolderEntry) folderIndex = (fraction * folderLastRow).roundToInt().coerceIn(0, folderLastRow)
     }
 
     fun touchSearchStep(delta: Int) {
@@ -2009,6 +2068,7 @@ class HomeState(
         val platform = visiblePlatforms.getOrNull(selectedPlatformIndex)
         when (item) {
             EditItem.CustomEmulator -> menuGame?.let { library.setCustomEmulator(it.id, null) }
+            EditItem.MovePlatform -> menuGame?.let { moveBack(it.id) }
             EditItem.SelectCover -> menuGame?.let { library.clearCover(it.id, menuContext == MenuContext.AllGames) }
             EditItem.PlatformIcon -> platform?.let { library.setPlatformIcon(it.id, null) }
             EditItem.PlatformTitle -> platform?.let { library.setPlatformTitle(it.id, null) }
@@ -2064,6 +2124,11 @@ class HomeState(
             EditItem.CustomEmulator -> game?.let {
                 emulatorTargetId = it.id
                 openPicker(PickerTarget.CustomEmulator)
+            }
+            EditItem.MovePlatform -> game?.let {
+                menuOpen = false
+                openFolderPicker(null)
+                movePickerGameId = it.id
             }
             EditItem.PlatformIcon -> visiblePlatforms.getOrNull(selectedPlatformIndex)?.let { actions.pickPlatformIcon(it.id) }
             EditItem.PlatformTitle -> visiblePlatforms.getOrNull(selectedPlatformIndex)?.let {
