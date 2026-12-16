@@ -23,6 +23,8 @@ data class Song(
     val artist: String?,
     val album: String?,
     val durationMs: Long,
+    /** The folder the file is directly in (e.g. "Rock" for Music/Rock/song.mp3). */
+    val folder: String = "Music",
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val mediaId: String get() = id.toString()
@@ -44,6 +46,7 @@ fun loadSongs(context: Context): List<Song> {
         MediaStore.Audio.Media.ARTIST,
         MediaStore.Audio.Media.ALBUM,
         MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.RELATIVE_PATH,
     )
     val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 30000 AND " +
         "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE 'Music/%'"
@@ -54,7 +57,8 @@ fun loadSongs(context: Context): List<Song> {
     )?.use { c ->
         while (c.moveToNext()) {
             val artist = c.getString(2)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING }
-            songs += Song(c.getLong(0), c.getString(1) ?: "Unknown", artist, c.getString(3), c.getLong(4))
+            val folder = c.getString(5)?.trimEnd('/')?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Music"
+            songs += Song(c.getLong(0), c.getString(1) ?: "Unknown", artist, c.getString(3), c.getLong(4), folder)
         }
     }
     return songs

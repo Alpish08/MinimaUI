@@ -27,7 +27,7 @@ import com.minimaui.app.ui.theme.MenuPanelFill
 import com.minimaui.app.ui.theme.MenuPillIdle
 import com.minimaui.app.ui.theme.TextPrimary
 
-/** The SELECT-button card: a game's title, time played, favorite state and platform. */
+/** The SELECT-button card: a game's (or an app's) title, time played, favorite state and platform. */
 @Composable
 fun GameDetailsDialog(
     title: String,
@@ -35,14 +35,24 @@ fun GameDetailsDialog(
     favorite: Boolean,
     platform: String,
     modifier: Modifier = Modifier,
+    heading: String = "Game Details",
+) = DetailsDialog(
+    heading = heading,
+    title = title,
+    details = listOf("Playtime: $hoursPlayed", "Favorite: ${if (favorite) "Yes" else "No"}", "Platform: $platform"),
+    modifier = modifier,
+)
+
+/** A details card: [heading] over the title (scrolling if long) and three more lines of [details]. */
+@Composable
+fun DetailsDialog(
+    heading: String,
+    title: String,
+    details: List<String>,
+    modifier: Modifier = Modifier,
 ) {
     val panelShape = RoundedCornerShape(Dimens.PanelCorner)
-    val rows = listOf(
-        "",
-        "Playtime: $hoursPlayed",
-        "Favorite: ${if (favorite) "Yes" else "No"}",
-        "Platform: $platform",
-    )
+    val rows = listOf("") + details
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -57,7 +67,7 @@ fun GameDetailsDialog(
                 Modifier.offset(0.dp, (DetailsFirstRowY / 2f - DetailsTitleHeight / 2f).dp).size(DetailsWidth.dp, DetailsTitleHeight.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "Game Details", color = TextPrimary.copy(alpha = 0.6f), fontWeight = FontWeight.Bold, fontSize = 30.sp, maxLines = 1)
+                Text(text = heading, color = TextPrimary.copy(alpha = 0.6f), fontWeight = FontWeight.Bold, fontSize = 30.sp, maxLines = 1)
             }
             rows.forEachIndexed { i, text ->
                 Box(

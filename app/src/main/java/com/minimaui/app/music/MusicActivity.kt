@@ -51,7 +51,8 @@ class MusicActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        sounds = UiSounds(this) // MinimaUI's own sounds, from MinimaUI/Sounds (read with the music permission)
+        // MinimaUI's own sounds, from MinimaUI/Sounds (read with the music permission), at the launcher's loudness.
+        sounds = UiSounds(this, volume = UiSounds.MUSIC_VOLUME)
         haptics = Haptics(this)
         hideSystemBars()
         allowed = checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -76,9 +77,12 @@ class MusicActivity : ComponentActivity() {
             com.minimaui.app.data.LibraryStore.readFresh(this, com.minimaui.app.model.Settings.KEY_VIBRATION)?.toIntOrNull() ?: 2
         )
         scheduleDim()
+        // The launcher's own volume / brightness bars show here (drawn by MusicScreen), not the overlay used over other apps.
+        com.minimaui.app.overlay.LevelOverlayService.tellMusicFront(this, true)
     }
 
     override fun onPause() {
+        com.minimaui.app.overlay.LevelOverlayService.tellMusicFront(this, false)
         dimHandler.removeCallbacks(dimRunnable)
         dimHandler.removeCallbacks(idleRunnable)
         dimAnimator?.cancel()

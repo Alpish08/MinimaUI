@@ -47,7 +47,7 @@ fun Modifier.settingsBackdrop(open: Boolean): Modifier {
         .then(if (radius > 0.dp) Modifier.blur(radius) else Modifier)
 }
 
-/** The small settings menu's state and keys (the launcher's Start menu behaviour: categories <-> entries, A activates, B steps back then closes). */
+/** The small settings menu's state and keys (opened by holding Start, closed by Start or B) (the launcher's Start menu behaviour: categories <-> entries, A activates, B steps back then closes). */
 class SettingsMenuState(private val sounds: UiSounds) {
     var isOpen by mutableStateOf(false)
         private set
@@ -124,7 +124,7 @@ class SettingsMenuState(private val sounds: UiSounds) {
                 if (!isRepeat) {
                     if (!inCategories) { focus = SettingsFocus.Categories; sounds.play(Sfx.Navigate) } else closeSilently()
                 }
-            Key.ButtonSelect -> if (!isRepeat) close()
+            Key.ButtonStart -> if (!isRepeat) close()
             else -> return false
         }
         return true

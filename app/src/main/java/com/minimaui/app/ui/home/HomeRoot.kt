@@ -805,6 +805,8 @@ fun HomeRoot(
                         hoursPlayed = state.playTimeText(game),
                         favorite = game.isFavorite,
                         platform = state.platformName(game),
+                        // An Android entry is an app (wherever it is listed).
+                        heading = if (game.platformId == "android") "App Details" else "Game Details",
                         modifier = Modifier.pointerInput(Unit) { detectTapGestures { state.touchCloseDetails() } }
                     )
                 }

@@ -50,6 +50,13 @@ class LevelOverlayService : AccessibilityService() {
         }
     }
     private val hide = Runnable { fadeTo(0f, 1000L) { remove() } }
+    /** MinimaUI Music (its own process) says when it is in front: it draws the home screen's bars itself then. */
+    private val musicReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            musicActive = intent?.getBooleanExtra(EXTRA_MUSIC_FRONT, false) == true
+            if (musicActive) { handler.removeCallbacks(hide); fade?.cancel(); remove() }
+        }
+    }
 
     override fun onServiceConnected() {
         windowManager = getSystemService(WindowManager::class.java)
@@ -59,6 +66,7 @@ class LevelOverlayService : AccessibilityService() {
             this, volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED
         )
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, brightnessObserver)
+        ContextCompat.registerReceiver(this, musicReceiver, IntentFilter(ACTION_MUSIC_FRONT), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -94,6 +102,7 @@ class LevelOverlayService : AccessibilityService() {
         fade?.cancel()
         remove()
         runCatching { unregisterReceiver(volumeReceiver) }
+        runCatching { unregisterReceiver(musicReceiver) }
         contentResolver.unregisterContentObserver(brightnessObserver)
         super.onDestroy()
     }
@@ -101,7 +110,7 @@ class LevelOverlayService : AccessibilityService() {
     private fun brightness() = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1)
 
     private fun show(volume: Boolean) {
-        if (homeActive) return
+        if (homeActive || musicActive) return
         val view = bar ?: LevelBarView(this).also {
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -162,5 +171,16 @@ class LevelOverlayService : AccessibilityService() {
         var onRestartRequested: (() -> Unit)? = null
 
         private const val RESTART_HOLD_MS = 5_000L
+
+        /** Set while MinimaUI Music is in front (it lives in another process, so it tells this service by broadcast). */
+        @Volatile
+        private var musicActive = false
+        const val ACTION_MUSIC_FRONT = "com.minimaui.app.MUSIC_FRONT"
+        const val EXTRA_MUSIC_FRONT = "front"
+
+        /** Called by MinimaUI Music as it comes to the front ([front]) and leaves it. */
+        fun tellMusicFront(context: Context, front: Boolean) {
+            context.sendBroadcast(Intent(ACTION_MUSIC_FRONT).setPackage(context.packageName).putExtra(EXTRA_MUSIC_FRONT, front))
+        }
     }
 }

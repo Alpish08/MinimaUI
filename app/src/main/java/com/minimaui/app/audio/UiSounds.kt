@@ -38,7 +38,7 @@ enum class Sfx(val file: String, val fallback: Sfx? = null, val optional: Boolea
  * UI sounds at a fixed 65% volume: the user's own files from MinimaUI/Sounds when present, otherwise the stock
  * Android click (its own sample, so no bundled audio and no dependence on the system "touch sounds" setting).
  */
-class UiSounds(context: Context) {
+class UiSounds(context: Context, private val volume: Float = VOLUME) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
 
     private val pool = SoundPool.Builder()
@@ -84,7 +84,7 @@ class UiSounds(context: Context) {
         if (!enabled) return
         val id = custom[sfx] ?: sfx.fallback?.let { custom[it] }
         if (id != null) {
-            pool.play(id, VOLUME, VOLUME, 1, 0, 1f)
+            pool.play(id, volume, volume, 1, 0, 1f)
         } else if (!sfx.optional) {
             playClick()
         }
@@ -97,20 +97,22 @@ class UiSounds(context: Context) {
         lastPlayed = now
         val id = clickId
         if (id != null) {
-            pool.play(id, VOLUME, VOLUME, 1, 0, 1f)
+            pool.play(id, volume, volume, 1, 0, 1f)
         } else {
             // No readable sample on this ROM: fall back to the system effect (honours "touch sounds").
-            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, VOLUME)
+            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, volume)
         }
     }
 
     fun release() = pool.release()
 
-    private companion object {
-        const val VOLUME = 0.65f
-        const val MIN_GAP_MS = 60L
-        val EXTENSIONS = listOf("wav", "ogg", "mp3", "m4a")
-        val CLICK_FILES = listOf("Effect_Tick.ogg", "KeypressStandard.ogg").flatMap { name ->
+    companion object {
+        private const val VOLUME = 0.65f
+        /** MinimaUI Music's sounds sounded about twice as loud as the launcher's at the same setting; this matches them by ear. */
+        const val MUSIC_VOLUME = 0.35f
+        private const val MIN_GAP_MS = 60L
+        private val EXTENSIONS = listOf("wav", "ogg", "mp3", "m4a")
+        private val CLICK_FILES = listOf("Effect_Tick.ogg", "KeypressStandard.ogg").flatMap { name ->
             listOf("/product", "/system", "/system_ext", "/vendor").map { root -> "$root/media/audio/ui/$name" }
         }
     }

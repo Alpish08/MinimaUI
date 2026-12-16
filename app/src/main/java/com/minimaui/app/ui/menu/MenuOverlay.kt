@@ -137,14 +137,15 @@ private fun categoryRect(index: Int): UiRect {
 private fun entryRect(layout: MenuLayout, index: Int, count: Int, scroll: Float = 0f, dangerLast: Boolean = false, paged: Boolean = true): UiRect = when (layout) {
     MenuLayout.List -> if (dangerLast) {
         // The regular entries stack, then a gap, then the small destructive one; the whole group is centred in the box.
-        // With five or more regular entries the pills are slimmer so the group still fits.
+        // With five or more regular entries the pills are slimmer so the group still fits, and slimmer again with six or more.
         val regular = count - 1
         val tight = regular >= 5
-        val pitch = if (tight) 114f else 134f
-        val h = if (tight) 90f else 112f
+        val tighter = regular >= 6
+        val pitch = if (tighter) 100f else if (tight) 114f else 134f
+        val h = if (tighter) 80f else if (tight) 90f else 112f
         // The destructive entry sits as far from the last one as they are from each other.
         val gap = pitch - h
-        val dangerH = if (tight) 66f else 72f
+        val dangerH = if (tighter) 60f else if (tight) 66f else 72f
         val group = (regular - 1) * pitch + h + gap + dangerH
         // A little above the middle when page dots sit under it; in the middle when there are none.
         val top = (if (paged) PagedCenterY else SubCenterY) - group / 2f
@@ -622,7 +623,7 @@ private fun EntryPage(
                         else -> 25.dp
                     },
                     fontSize = when (layout) {
-                        MenuLayout.List -> if (entry.danger) 26.sp else if (dangerLast && entries.size >= 6) 32.sp else 34.sp
+                        MenuLayout.List -> if (entry.danger) (if (entries.size >= 7) 24.sp else 26.sp) else if (dangerLast && entries.size >= 7) 30.sp else if (dangerLast && entries.size >= 6) 32.sp else 34.sp
                         MenuLayout.Settings -> 34.sp
                         MenuLayout.Audio -> if (i == 2) 26.sp else 34.sp
                         MenuLayout.Grid -> 28.sp

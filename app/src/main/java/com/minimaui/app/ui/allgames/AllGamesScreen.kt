@@ -613,12 +613,12 @@ private const val CoverAspect = 9f / 17f
 private const val CoverGap = 40f
 /** How the platform row dims toward the screen edges (black at these strengths across the screen's width). */
 private val RowDimStops = arrayOf(
-    0f to Color(0xE6000000),
+    0f to Color.Black, // fully gone right at the edge
     0.085f to Color.Transparent,
     0.46f to Color.Transparent,
     0.62f to Color(0x40000000),
     0.82f to Color(0x99000000),
-    1f to Color(0xF2000000)
+    1f to Color.Black
 )
 
 /** The row dim as an alpha mask, in px, for [fadeContent]: the band around the row, dimming toward the edges as [RowDimStops] say. */

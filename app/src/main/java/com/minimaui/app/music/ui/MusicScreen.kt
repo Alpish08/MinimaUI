@@ -6,7 +6,10 @@ import com.minimaui.app.ui.FixedDesignCanvas
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -35,6 +38,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +83,7 @@ import com.minimaui.app.audio.Sfx
 import com.minimaui.app.audio.UiSounds
 import com.minimaui.app.music.formatTime
 import com.minimaui.app.music.rememberSongCover
+import com.minimaui.app.ui.menu.DetailsDialog
 import com.minimaui.app.music.ui.menu.SettingEntry
 import com.minimaui.app.music.ui.menu.SettingsCategory
 import com.minimaui.app.music.ui.menu.SettingsMenuOverlay
@@ -162,8 +168,11 @@ private fun rememberPlayerState(controller: MediaController?): PlayerState {
     return s
 }
 
-/** The two views: all songs (the list) and the favorites (the cover flow), swapped with Y. */
+/** The two views, swapped with Y: the list and the cover flow. Which songs each shows is its [Source] (a menu setting). */
 private enum class Layout { List, Flow }
+
+/** What a view shows: the favorites or all songs (both views may show the same). */
+private enum class Source(val label: String) { Favorites("Favorites"), AllSongs("All Songs") }
 
 /** Where the focus is: the songs, the now-playing pill, or, in the open Now Playing, its controls or its progress bar. */
 private enum class Zone { Browse, Pill, Controls, Seek }
@@ -254,6 +263,11 @@ private const val SoundsKey = "sounds"
 private const val WaveKey = "wave"
 private const val DuplicatesKey = "hideDuplicates"
 private const val FavoritesKey = "favorites"
+private const val ListSourceKey = "listSource"
+private const val FlowSourceKey = "flowSource"
+// Start held this long opens the menu (a shorter press plays / pauses); Select released within SelectTapMs opens the details.
+private const val StartHoldMs = 500L
+private const val SelectTapMs = 450L
 
 @Composable
 private fun PlayerScreen(
@@ -277,7 +291,15 @@ private fun PlayerScreen(
     val current = state.mediaId?.let { byId[it] }
 
     var layout by remember { mutableStateOf(if (prefs.getString(LayoutKey, null) == Layout.Flow.name) Layout.Flow else Layout.List) }
-    fun songsOf(l: Layout) = if (l == Layout.Flow) favorites else library
+    // By default the list shows all songs and the cover flow the favorites.
+    val sources = remember {
+        mutableStateMapOf(
+            Layout.List to (Source.entries.firstOrNull { it.name == prefs.getString(ListSourceKey, null) } ?: Source.AllSongs),
+            Layout.Flow to (Source.entries.firstOrNull { it.name == prefs.getString(FlowSourceKey, null) } ?: Source.Favorites),
+        )
+    }
+    fun sourceOf(l: Layout) = sources.getValue(l)
+    fun songsOf(l: Layout) = if (sourceOf(l) == Source.Favorites) favorites else library
     val songs = songsOf(layout)
     var iconShown by remember { mutableStateOf(com.minimaui.app.music.MusicActivity.iconShown(context)) }
     var soundsOn by remember { mutableStateOf(prefs.getBoolean(SoundsKey, true)) }
@@ -315,7 +337,7 @@ private fun PlayerScreen(
             placed = true
         }
     }
-    LaunchedEffect(library, favorites) { Layout.entries.forEach { l -> targets[l] = targets.getValue(l).coerceIn(0, maxOf(songsOf(l).lastIndex, 0)) } }
+    LaunchedEffect(library, favorites, sources[Layout.List], sources[Layout.Flow]) { Layout.entries.forEach { l -> targets[l] = targets.getValue(l).coerceIn(0, maxOf(songsOf(l).lastIndex, 0)) } }
     val listPos = animateFloatAsState(targets.getValue(Layout.List).toFloat(), tween(220, easing = EaseInOut), label = "listPos")
     val flowPos = animateFloatAsState(targets.getValue(Layout.Flow).toFloat(), tween(220, easing = EaseInOut), label = "flowPos")
     var zone by remember { mutableStateOf(Zone.Browse) }
@@ -326,6 +348,7 @@ private fun PlayerScreen(
     val lastMove = remember { longArrayOf(0L) }
     val held = remember { mutableSetOf<Key>() }
     val menu = remember { SettingsMenuState(sounds) }
+    val levels = rememberLevels()
     val search = remember { SongSearch(sounds) }
     // Skipping from the pill or Now Playing brings the songs along to the new one (if it is in this view).
     LaunchedEffect(state.mediaId) {
@@ -442,24 +465,42 @@ private fun PlayerScreen(
         favoriteIds = if (song.mediaId in favoriteIds) favoriteIds - song.mediaId else favoriteIds + song.mediaId
         prefs.edit().putStringSet(FavoritesKey, favoriteIds).apply()
     }
+    /** The menu's Cover Flow / List settings: switch what view [l] shows, staying on the song that is playing if it is there. */
+    fun cycleSource(l: Layout) {
+        val to = if (sourceOf(l) == Source.Favorites) Source.AllSongs else Source.Favorites
+        sources[l] = to
+        prefs.edit().putString(if (l == Layout.List) ListSourceKey else FlowSourceKey, to.name).apply()
+        val list = songsOf(l)
+        targets[l] = list.indexOfFirst { it.mediaId == state.mediaId }.takeIf { it >= 0 } ?: 0
+        if (l == layout && list.isEmpty() && zone == Zone.Browse && current != null) zone = Zone.Pill
+    }
+    // Select's details card (the song's title, length, favorite and folder).
+    var detailsSong by remember { mutableStateOf<Song?>(null) }
+    val selectDown = remember { longArrayOf(0L) }
+    var selectHeld by remember { mutableStateOf(false) }
+    var selectCombo by remember { mutableStateOf(false) }
+    var selectIgnore by remember { mutableStateOf(false) }
+    // Start: a press plays / pauses, a hold opens the menu.
+    var startHeld by remember { mutableStateOf(false) }
+    var startJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // L1 / R1 letter jumps show the letter.
+    var toastText by remember { mutableStateOf("") }
+    var toastStamp by remember { mutableIntStateOf(0) }
     // A song picked in the search plays from all songs; the view moves to it (to the list, if it isn't a favorite).
+    // A song picked in the search plays in this view if it is there, else in the other view (which comes to the front).
     search.onPick = { song ->
         zone = Zone.Browse
-        val fav = favorites.indexOfFirst { it.mediaId == song.mediaId }
-        if (layout == Layout.Flow && fav >= 0) {
-            targets[Layout.Flow] = fav
-            playFrom(favorites, fav)
-        } else {
-            val i = library.indexOfFirst { it.mediaId == song.mediaId }
-            if (i >= 0) {
-                if (layout != Layout.List) setLayout(Layout.List)
-                targets[Layout.List] = i
-                playFrom(library, i)
-            }
+        val l = listOf(layout, Layout.entries.first { it != layout }).firstOrNull { l -> songsOf(l).any { it.mediaId == song.mediaId } }
+        if (l != null) {
+            if (l != layout) setLayout(l)
+            val list = songsOf(l)
+            val i = list.indexOfFirst { it.mediaId == song.mediaId }
+            targets[l] = i
+            playFrom(list, i)
         }
     }
 
-    // The song the menu's first category is about, as the launcher's Edit Current Game: the focused one, or the one playing.
+    // The song the menu's first category (and the details card) is about, as the launcher's Edit Current Game: the focused one, or the one playing.
     val menuSong = if (zone == Zone.Browse) songs.getOrNull(target) else current
     val categories = listOfNotNull(
         menuSong?.let { song ->
@@ -468,9 +509,8 @@ private fun PlayerScreen(
             ))
         },
         SettingsCategory("Player", listOf(
-            SettingEntry("View", { if (layout == Layout.List) "ALL SONGS" else "FAVORITES" }) {
-                setLayout(if (layout == Layout.List) Layout.Flow else Layout.List)
-            },
+            SettingEntry("Cover Flow", { sourceOf(Layout.Flow).label.uppercase() }) { cycleSource(Layout.Flow) },
+            SettingEntry("List", { sourceOf(Layout.List).label.uppercase() }) { cycleSource(Layout.List) },
             SettingEntry("Hide Duplicates", { if (hideDuplicates) "ON" else "OFF" }) {
                 hideDuplicates = !hideDuplicates
                 prefs.edit().putBoolean(DuplicatesKey, hideDuplicates).apply()
@@ -520,16 +560,58 @@ private fun PlayerScreen(
     fun onKey(e: KeyEvent): Boolean {
         val k = e.key
         if (k !in handled) return false
-        if (e.type == KeyEventType.KeyUp) { held -= k; return true }
-        if (e.type != KeyEventType.KeyDown) return true
+        val down = e.type == KeyEventType.KeyDown
+        if (e.type == KeyEventType.KeyUp) {
+            held -= k
+            // Start released before the hold opened the menu: play / pause.
+            if (k == Key.ButtonStart && startHeld) { startHeld = false; startJob?.cancel(); toggle() }
+            // Select released quickly, alone: the details card (as the launcher's, so a held Select hotkey combo doesn't open it).
+            if (k == Key.ButtonSelect && selectHeld) {
+                selectHeld = false
+                val quick = SystemClock.uptimeMillis() - selectDown[0] <= SelectTapMs
+                if (quick && !selectCombo && !selectIgnore && !menu.isOpen && !search.isOpen) {
+                    menuSong?.let { detailsSong = it; sounds.play(Sfx.Navigate) }
+                }
+            }
+            return true
+        }
+        if (!down) return true
         val repeat = e.nativeKeyEvent.repeatCount > 0
         if (!repeat) held += k
+        if (k == Key.ButtonSelect) {
+            if (!repeat) {
+                selectHeld = true
+                selectCombo = false
+                selectDown[0] = SystemClock.uptimeMillis()
+                // Select while the card is up closes it (and its release opens nothing).
+                selectIgnore = detailsSong != null
+                detailsSong = null
+            }
+            return true
+        }
+        // A shoulder button while Select is held is a hotkey combo (Key Mapper's volume / brightness), not a move.
+        if (selectHeld && (k == Key.ButtonL1 || k == Key.ButtonR1 || k == Key.ButtonL2 || k == Key.ButtonR2)) { selectCombo = true; return true }
+        if (selectHeld) selectHeld = false
+        if (detailsSong != null) {
+            if (!repeat && (k == Key.ButtonB || k == Key.Back || k == Key.Escape)) detailsSong = null
+            return true
+        }
         if (menu.isOpen) { menu.onKey(k, repeat, categories); return true }
         if (search.isOpen) { search.onKey(k, repeat); return true }
         val confirm = k == Key.ButtonA || k == Key.Enter || k == Key.DirectionCenter
         val back = k == Key.ButtonB || k == Key.Back || k == Key.Escape
-        if (k == Key.MediaPlayPause || (k == Key.ButtonStart && !repeat)) { toggle(); return true }
-        if (k == Key.ButtonSelect) { if (!repeat) menu.open(); return true }
+        if (k == Key.MediaPlayPause) { if (!repeat) toggle(); return true }
+        if (k == Key.ButtonStart) {
+            if (!repeat && !startHeld) {
+                startHeld = true
+                startJob?.cancel()
+                startJob = scope.launch {
+                    delay(StartHoldMs)
+                    if (startHeld) { startHeld = false; menu.open() }
+                }
+            }
+            return true
+        }
         // Y swaps all songs and the favorites (from the songs or the pill), with the page switch sound, as the launcher's pages.
         if (k == Key.ButtonY) {
             if (!repeat && (zone == Zone.Browse || zone == Zone.Pill)) {
@@ -552,8 +634,11 @@ private fun PlayerScreen(
             Zone.Browse -> when {
                 k == prev -> move(target - 1, repeat)
                 k == next -> move(target + 1, repeat)
-                k == Key.ButtonL1 -> move(letterStart(target, -1), repeat, jump = true)
-                k == Key.ButtonR1 -> move(letterStart(target, 1), repeat, jump = true)
+                k == Key.ButtonL1 || k == Key.ButtonR1 -> {
+                    val to = letterStart(target, if (k == Key.ButtonL1) -1 else 1)
+                    move(to, repeat, jump = true)
+                    songs.getOrNull(to)?.title?.firstOrNull()?.let { toastText = it.uppercase(); toastStamp++ }
+                }
                 k == toPill -> if (current != null && !repeat) focusZone(Zone.Pill)
                 confirm && !repeat -> if (songs.isNotEmpty()) { sounds.play(Sfx.CancelConfirm); pressTick++; play(target) }
                 k == Key.ButtonX && !repeat -> if (songs.isNotEmpty()) { sounds.play(Sfx.CancelConfirm); shuffleAll() }
@@ -593,7 +678,11 @@ private fun PlayerScreen(
 
     Box(Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent(::onKey)) {
         // The page (and the pill) blur behind an open menu or search, as in the launcher.
-        Box(Modifier.fillMaxSize().settingsBackdrop(menu.isOpen || search.isOpen)) {
+        Box(
+            Modifier.fillMaxSize()
+                .settingsBackdrop(menu.isOpen || search.isOpen || detailsSong != null)
+                .spotBlur(LevelCenterX, LevelCenterY, LevelBlurRadius, LevelBlurRadius * LevelHeightShare, maxBlur = 26.dp) { levels.alpha }
+        ) {
             // The custom Minima wave behind everything (dimmed and blurred), as in the launcher.
             if (waveOn) WaveBackground(wave, mediaLook, Modifier.fillMaxSize())
             // Y (or the menu's View setting) swaps all songs and the favorites: the old view blurs and fades away as the new one comes into focus.
@@ -634,7 +723,7 @@ private fun PlayerScreen(
                     ) {
                         when {
                             shownSongs.isEmpty() -> Box(Modifier.offset(0.dp, (FlowCY - 60f).dp).size(1920.dp, 120.dp), contentAlignment = Alignment.Center) {
-                                Text("No favorites yet. Add songs with Select, from All Songs (Y).", color = TextSecondary, fontSize = 32.sp)
+                                Text("No favorites yet. Add songs from the menu (hold Start).", color = TextSecondary, fontSize = 32.sp)
                             }
                             shown == Layout.List -> SongList(shownSongs, shownTarget, listPos, browsing, pressTick,
                                 onTap = { d -> zone = Zone.Browse; if (d == 0) { sounds.play(Sfx.CancelConfirm); play(target) } else move(target + d) },
@@ -666,9 +755,12 @@ private fun PlayerScreen(
                 }
             }
 
+            // Y names what the other view shows, or the other view itself when both show the same songs.
+            val other = if (layout == Layout.List) Layout.Flow else Layout.List
+            val swapLabel = if (sourceOf(other) != sourceOf(layout)) sourceOf(other).label else if (other == Layout.Flow) "Cover Flow" else "List"
             val hints = when (zone) {
-                Zone.Browse -> listOf("R2+L2" to "Search", "Y" to if (layout == Layout.List) "Favorites" else "All Songs", "X" to "Shuffle", "A" to "Play/Pause")
-                Zone.Pill -> listOf("R2+L2" to "Search", "Y" to if (layout == Layout.List) "Favorites" else "All Songs", "X" to "Shuffle", "A" to "Open")
+                Zone.Browse -> listOf("R2+L2" to "Search", "Y" to swapLabel, "X" to "Shuffle", "A" to "Play/Pause")
+                Zone.Pill -> listOf("R2+L2" to "Search", "Y" to swapLabel, "X" to "Shuffle", "A" to "Open")
                 Zone.Controls -> listOf("L1/R1" to "Skip", "B" to "Back")
                 Zone.Seek -> listOf("Left/Right" to "Seek", "B" to "Back")
             }
@@ -676,7 +768,102 @@ private fun PlayerScreen(
         }
         SettingsMenuOverlay(menu, categories)
         SongSearchOverlay(search)
+        AnimatedVisibility(visible = detailsSong != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            // Kept while it fades out.
+            val song = remember { mutableStateOf<Song?>(null) }.apply { detailsSong?.let { value = it } }.value
+            if (song != null) OverlayMotion(scrim = true) {
+                DetailsDialog(
+                    heading = "Song Details",
+                    title = song.title,
+                    details = listOf(
+                        "Length: ${formatTime(song.durationMs)}",
+                        "Favorite: ${if (song.mediaId in favoriteIds) "Yes" else "No"}",
+                        "Folder: ${song.folder}",
+                    ),
+                    modifier = Modifier.pointerInput(Unit) { detectTapGestures { detailsSong = null } },
+                )
+            }
+        }
+        // The launcher's volume / brightness bars (MinimaUI's overlay for other apps stays away while this is in front).
+        LevelBackdrop(alpha = { levels.alpha })
+        LevelSlider(
+            label = (if (levels.volume) "Volume" else "Brightness") + ": ${(levels.fraction.coerceIn(0f, 1f) * 100f).roundToInt()}%",
+            fraction = levels.fraction,
+            alpha = { levels.alpha },
+        )
+        LetterToast(toastText, toastStamp)
     }
+}
+
+/** The short letter pill after an L1 / R1 jump (the launcher's toast). */
+@Composable
+private fun LetterToast(text: String, stamp: Int) {
+    var shown by remember { mutableStateOf(false) }
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 200 else 1000), label = "letterToast")
+    LaunchedEffect(stamp) {
+        if (stamp > 0) { shown = true; delay(1400); shown = false }
+    }
+    ToastPill(text = text, alpha = { alpha })
+}
+
+/** The system volume / brightness, shown as the launcher's bars when either changes. */
+private class Levels {
+    var visible by mutableStateOf(false)
+    var volume by mutableStateOf(true)
+    var stamp by mutableIntStateOf(0)
+    var fraction by mutableFloatStateOf(0f)
+    var alpha by mutableFloatStateOf(0f)
+}
+
+@Composable
+private fun rememberLevels(): Levels {
+    val context = LocalContext.current
+    val levels = remember { Levels() }
+    val alpha by animateFloatAsState(if (levels.visible) 1f else 0f, tween(if (levels.visible) 500 else 1000), label = "levelAlpha")
+    levels.alpha = alpha
+    LaunchedEffect(levels.stamp) {
+        if (levels.visible) { delay(900); levels.visible = false }
+    }
+    val audio = remember { context.getSystemService(android.media.AudioManager::class.java) }
+    LaunchedEffect(levels.visible, levels.volume) {
+        while (levels.visible) {
+            levels.fraction = if (levels.volume) {
+                audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1).toFloat()
+            } else {
+                android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
+            }
+            delay(80)
+        }
+    }
+    DisposableEffect(context) {
+        fun show(volume: Boolean) { levels.volume = volume; levels.visible = true; levels.stamp++ }
+        val volumeReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: android.content.Intent?) {
+                if (intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == android.media.AudioManager.STREAM_MUSIC) show(true)
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context, volumeReceiver, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        fun brightness() = android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, -1)
+        // Auto-brightness drifts on its own, so it shows no bar.
+        fun auto() = android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, 0) ==
+            android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        var last = brightness()
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                val now = brightness()
+                if (now != last) { last = now; if (!auto()) show(false) }
+            }
+        }
+        context.contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true, observer)
+        onDispose {
+            context.unregisterReceiver(volumeReceiver)
+            context.contentResolver.unregisterContentObserver(observer)
+        }
+    }
+    return levels
 }
 
 /**
@@ -693,6 +880,9 @@ private fun SongList(
     onTap: (Int) -> Unit,
     onDrag: (Int) -> Unit,
 ) {
+    // The drag handlers outlive recompositions, so they must call the latest callbacks (which know the current song); the stale
+    // ones kept moving from the song the drag began on, so a drag got stuck after a step or two.
+    val drag by rememberUpdatedState(onDrag)
     val visible = (target - 8..target + 8).filter { it in songs.indices }
     for (i in visible) key(songs[i].id) {
         val isFocused = i == target && focused
@@ -769,13 +959,12 @@ private fun SongList(
                 var acc = 0f
                 detectVerticalDragGestures(onDragEnd = { acc = 0f }) { _, dy ->
                     acc += dy / density
-                    while (acc <= -100f) { onDrag(1); acc += 100f }
-                    while (acc >= 100f) { onDrag(-1); acc -= 100f }
+                    while (acc <= -100f) { drag(1); acc += 100f }
+                    while (acc >= 100f) { drag(-1); acc -= 100f }
                 }
             }
     )
-    // The focused song's cover, with a soft light around it; it changes with a crossfade as the list moves.
-    Box(Modifier.fillMaxSize().drawBehind { drawGlow(BigCoverX, BigCoverY, CoverSize, CoverSize, CoverCorner, 0.55f, sigmaDp = 80f) })
+    // The focused song's cover; it changes with a crossfade as the list moves.
     Crossfade(targetState = songs[target], animationSpec = tween(300), label = "listCover",
         modifier = Modifier.offset(BigCoverX.dp, BigCoverY.dp).size(CoverSize.dp)) { song ->
         CoverCard(song, focused = false, modifier = Modifier.fillMaxSize(), scrollTitle = true)
@@ -793,6 +982,7 @@ private fun CoverFlow(
     onTap: (Int) -> Unit,
     onDrag: (Int) -> Unit,
 ) {
+    val drag by rememberUpdatedState(onDrag)
     val visible = (target - 6..target + 6).filter { it in songs.indices }.sortedByDescending { abs(it - target) }
     // The covers fade out at the screen's left and right edges (a short, sharp fade; only the covers, not the wave behind).
     Box(
@@ -858,8 +1048,8 @@ private fun CoverFlow(
                 var acc = 0f
                 detectHorizontalDragGestures(onDragEnd = { acc = 0f }) { _, dx ->
                     acc += dx / density
-                    while (acc <= -180f) { onDrag(1); acc += 180f }
-                    while (acc >= 180f) { onDrag(-1); acc -= 180f }
+                    while (acc <= -180f) { drag(1); acc += 180f }
+                    while (acc >= 180f) { drag(-1); acc -= 180f }
                 }
             }
     )

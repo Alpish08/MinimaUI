@@ -99,7 +99,7 @@ MinimaUI does not include any games, BIOS files, emulators or artwork of the pla
 | **L2 + R2** | search |
 | **Start** (tap) | the menu |
 | **Start** (hold) | Android's own settings |
-| **Select** (tap) | details card of the focused game (time played and more) |
+| **Select** (tap) | details card of the focused game or app (time played and more) |
 | **Select** (hold) | Edit Mode |
 | **M1 / M2** | send a ripple through the wave |
 
@@ -154,22 +154,22 @@ Apps and folders sit in any slot of the Apps page (rows of 3, 4 and 3); gaps sta
 # MinimaUI Music
 A music player in MinimaUI's style, in the same app: one install gives you both icons. It plays the songs in the `Music` folder of your internal storage (not MinimaUI's own `MinimaUI/Music`; songs of 30 seconds or longer), keeps playing in the background with Android's media controls, and runs in its own process, so it never weighs on the launcher. Open it from its icon or the **Music** button in the launcher menu; while it plays, the launcher's status pill shows the song instead of the clock, and MinimaUI's background music pauses (it picks up where it left off once the song stops).
 
-* **All Songs**: your songs as a list, with the focused song's cover beside it. **Favorites**: the songs you picked, as a cover flow with the side covers turned. **Y** switches between them, and each plays (and shuffles) its own songs.
+* **List**: songs as a list, with the focused song's cover beside it. **Cover Flow**: songs as a cover flow with the side covers turned. **Y** switches between them, and each plays (and shuffles) its own songs. By default the list shows all songs and the cover flow your favorites; the menu's *Cover Flow* and *List* settings pick Favorites or All Songs for each (both may show the same).
 * The **now-playing pill** under the songs grows into **Now Playing** (the cover, the title, a progress bar you can seek, and previous / play / next).
 
 | Button | What it does |
 |---|---|
-| D-pad | move (to the pill: right in All Songs, down in Favorites) |
+| D-pad | move (to the pill: right in the list, down in the cover flow) |
 | **A** | play / pause the song, open the pill, press a button |
 | **B** | back (closes Now Playing, then leaves) |
 | **X** | shuffle |
-| **Y** | All Songs ⇄ Favorites |
-| **L1 / R1** | the previous / next letter (in Now Playing: previous / next song) |
+| **Y** | List ⇄ Cover Flow |
+| **L1 / R1** | the previous / next letter, shown for a moment (in Now Playing: previous / next song) |
 | **L2 + R2** | search, with MinimaUI's keyboard |
-| **Start** | play / pause |
-| **Select** | the menu |
+| **Start** | play / pause; hold: the menu |
+| **Select** | details card of the song (length, favorite, its folder) |
 
-In Now Playing, **Up** from the buttons moves to the progress bar, where **Left / Right** seek. The **Select** menu has *Current Song* (add to or remove from Favorites), *Player* (view, hide duplicates, shuffle, repeat), *Background* (the wave on or off, or restore a saved `.xmb` wave) and *System* (menu sounds, rescan the music, hide the app's icon). The wave behind it is your custom wave, with the *Media* page's blur and brightness (see [The wave](#the-wave)), and it dims and rests after 30 seconds like MinimaUI.
+In Now Playing, **Up** from the buttons moves to the progress bar, where **Left / Right** seek. The menu (hold **Start**) has *Current Song* (add to or remove from Favorites), *Player* (what the cover flow and the list show, hide duplicates, shuffle, repeat), *Background* (the wave on or off, or restore a saved `.xmb` wave) and *System* (menu sounds, rescan the music, hide the app's icon). The wave behind it is your custom wave, with the *Media* page's blur and brightness (see [The wave](#the-wave)), and it dims and rests after 30 seconds like MinimaUI.
 
 # The wave
 The first time you run MinimaUI the XMB wave is on, in the author's own look. *Start → Customization → XMB Wave* switches it between OFF, ORIGINAL (the original wave) and CUSTOM (the MinimaUI wave).
