@@ -146,6 +146,7 @@ fun SearchDialog(
 
     // On first showing, the panel rises into place (the overlay's blur and fade come with it).
     val rise = remember { androidx.compose.animation.core.Animatable(0f) }
+    var pressedKey by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) { com.minimaui.app.ui.components.withHalfRateFrames { rise.animateTo(1f, androidx.compose.animation.core.tween(420, easing = EaseInOut)) } }
     Box(
         modifier = modifier
@@ -154,7 +155,19 @@ fun SearchDialog(
             .verticalDragSteps(ResultPitch) { onStepResults(it) }
             // Touch: tap a result to open it, tap outside the panel to close.
             .pointerInput(bases, rows, onResults, digits) {
-                detectTapGestures { offset ->
+                detectTapGestures(
+                    onPress = { offset ->
+                        // The key under the finger looks pressed until it lifts (or the touch turns into a drag).
+                        val keyX = offset.x / density - SearchKeyboardLayout.X
+                        val keyY = offset.y / density - SearchKeyboardLayout.Y
+                        val key = if (!onResults && keyX >= 0f && keyX <= SearchKeyboardLayout.Width && keyY >= 0f) SearchKeyboardLayout.keyAt(keyX, keyY, digits) else null
+                        if (key != null) {
+                            pressedKey = key
+                            tryAwaitRelease()
+                            pressedKey = null
+                        }
+                    }
+                ) { offset ->
                     // Touch: a tap on the keyboard presses the key.
                     val keyX = offset.x / density - SearchKeyboardLayout.X
                     val keyY = offset.y / density - SearchKeyboardLayout.Y
@@ -277,7 +290,8 @@ fun SearchDialog(
             enterReady = results.isNotEmpty(),
             shown = { keyboardShown.value },
             digits = digits,
-            caps = caps
+            caps = caps,
+            pressed = pressedKey
         )
     }
 }

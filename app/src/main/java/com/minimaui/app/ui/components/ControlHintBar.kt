@@ -12,7 +12,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import com.minimaui.app.audio.Feel
+import com.minimaui.app.audio.Haptics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -27,6 +40,48 @@ import com.minimaui.app.ui.theme.HintLabel
 import com.minimaui.app.ui.theme.TextPrimary
 
 data class ControlHint(val key: String, val label: String)
+
+/** The buttons a hint's key stands for ("R2+L2" is both triggers at once), or null when it names a choice of buttons ("L / R"). */
+private fun hintKeyCodes(key: String): IntArray? = key.uppercase().split('+').map { part ->
+    when (part.trim()) {
+        "A" -> KeyEvent.KEYCODE_BUTTON_A
+        "B" -> KeyEvent.KEYCODE_BUTTON_B
+        "X" -> KeyEvent.KEYCODE_BUTTON_X
+        "Y" -> KeyEvent.KEYCODE_BUTTON_Y
+        "L1" -> KeyEvent.KEYCODE_BUTTON_L1
+        "R1" -> KeyEvent.KEYCODE_BUTTON_R1
+        "L2" -> KeyEvent.KEYCODE_BUTTON_L2
+        "R2" -> KeyEvent.KEYCODE_BUTTON_R2
+        "START" -> KeyEvent.KEYCODE_BUTTON_START
+        "SELECT" -> KeyEvent.KEYCODE_BUTTON_SELECT
+        else -> return null
+    }
+}.toIntArray()
+
+/**
+ * Touch: tapping a hint does what its button does. The button is pressed and let go (all of them together for a combo) through
+ * the window, so it goes the same way as the real button, with a short, sharp click of the vibration motor. The hint dims
+ * while the finger is on it. Hints for a choice of buttons ("L / R - Cursor") stay plain text.
+ */
+@Composable
+fun Modifier.hintClick(key: String): Modifier {
+    val codes = remember(key) { hintKeyCodes(key) } ?: return this
+    val view = LocalView.current
+    val context = LocalContext.current
+    val haptics = remember { Haptics(context) }
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val dim by animateFloatAsState(if (pressed) 0.55f else 1f, tween(if (pressed) 40 else 160), label = "hintPress")
+    return this
+        .graphicsLayer { alpha = dim }
+        .clickable(interactionSource = source, indication = null) {
+            haptics.play(Feel.Press)
+            val root = view.rootView
+            val now = SystemClock.uptimeMillis()
+            codes.forEach { root.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, it, 0)) }
+            codes.reversed().forEach { root.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, it, 0)) }
+        }
+}
 
 /**
  * Button hints, e.g. "Y - All Games", as bare text. As the global [pill] they float above the pages (they are not
@@ -77,7 +132,8 @@ private fun HintRow(hints: List<ControlHint>, large: Boolean, modifier: Modifier
                 },
                 fontSize = fontSize ?: if (large) 27.4.sp else 21.sp,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                modifier = Modifier.hintClick(hint.key)
             )
         }
     }

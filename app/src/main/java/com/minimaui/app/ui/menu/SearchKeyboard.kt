@@ -161,6 +161,10 @@ private const val FadeStart = 0.3f
 private const val FadeEnd = 0.93f
 private const val HintBarTop = 578f
 
+// A pressed key shrinks by this share, with a lighter fill, and glows like the focused key.
+private const val PressShrink = 0.08f
+private const val PressFill = 0.16f
+
 /**
  * The on-screen keyboard of the search: a panel along the bottom of the screen with a pill per key. The focused key
  * grows and carries the glow and the fading focus outline; the others keep the gray outline. [shown] (0 to 1) slides
@@ -176,6 +180,8 @@ fun SearchKeyboard(
     digits: Boolean = false,
     /** Null: no Caps hint (the search types lowercase). Otherwise whether Caps is on, shown with the letters. */
     caps: Boolean? = null,
+    /** The key a finger is on right now (touch): it shrinks and glows until the finger lifts. */
+    pressed: Int? = null,
 ) {
     // Switching between the letters and the number pad fades the keys out, swaps them and fades them in (like the settings entries).
     var shownDigits by remember { mutableStateOf(digits) }
@@ -187,6 +193,10 @@ fun SearchKeyboard(
         keysFade.animateTo(1f, tween(140))
     }
     val keys = SearchKeyboardLayout.keysFor(shownDigits)
+    // Touch typing: a light click as a finger lands on a key.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val haptics = remember { com.minimaui.app.audio.Haptics(context) }
+    LaunchedEffect(pressed) { if (pressed != null) haptics.play(com.minimaui.app.audio.Feel.KeyTap) }
     Box(
         modifier = modifier
             .offset(SearchKeyboardLayout.X.dp, SearchKeyboardLayout.Y.dp)
@@ -226,6 +236,14 @@ fun SearchKeyboard(
             null
         }
         SelectionGlow(focusRect, adaptiveBlur = true)
+        // The key under a finger gets the focus glow too (shrunk with the key), gone when the finger lifts.
+        val pressedKey = pressed?.takeIf { shownDigits == digits }?.let { keys.getOrNull(it) }
+        val pressRect = pressedKey?.let {
+            val w = it.width * PressShrink / 2f
+            val h = it.height * PressShrink / 2f
+            GlowRect(it.x + w, it.y + h, it.width - w * 2f, it.height - h * 2f)
+        }
+        SelectionGlow(pressRect, adaptiveBlur = true, pulsing = false)
 
         keys.forEachIndexed { i, key ->
             KeyPill(
@@ -233,7 +251,8 @@ fun SearchKeyboard(
                 label = SearchKeyboardLayout.charFor(i, shownDigits)?.toString() ?: key.label,
                 active = active && i == focus,
                 dim = key.action == KeyAction.Enter && !enterReady,
-                lit = key.action == KeyAction.Shift && caps == true
+                lit = key.action == KeyAction.Shift && caps == true,
+                pressed = i == pressed && shownDigits == digits
             )
         }
 
@@ -254,17 +273,25 @@ fun SearchKeyboard(
 }
 
 @Composable
-private fun KeyPill(key: KbKey, label: String, active: Boolean, dim: Boolean, lit: Boolean = false) {
+private fun KeyPill(key: KbKey, label: String, active: Boolean, dim: Boolean, lit: Boolean = false, pressed: Boolean = false) {
     val grow by animateFloatAsState(if (active) 1f else 0f, tween(200), label = "keyGrow")
+    // Under a finger the key sinks and lights up at once, and lets go quickly when the finger lifts (like a phone keyboard).
+    val press by animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 50 else 130), label = "keyPress")
     Box(
         modifier = Modifier
             .offset((key.x - FocusGrowWidth * grow / 2f).dp, (key.y - FocusGrowHeight * grow / 2f).dp)
             .size((key.width + FocusGrowWidth * grow).dp, (key.height + FocusGrowHeight * grow).dp)
+            .graphicsLayer {
+                val scale = 1f - PressShrink * press
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(if (active || lit) MenuPillActive else MenuPillIdle)
+            .background(Color.White.copy(alpha = PressFill * press))
             .focusFadeOutline(outlineDepthFor(key.height))
-            // Shift while the capitals are on: a steady white outline (it does not blink).
-            .then(if (lit) Modifier.pillOutline(outlineDepthFor(key.height)) { 1f } else Modifier),
+            // Shift while the capitals are on: a steady white outline (it does not blink); a pressed key gets one too.
+            .then(if (lit) Modifier.pillOutline(outlineDepthFor(key.height)) { 1f } else Modifier.pillOutline(outlineDepthFor(key.height)) { press }),
         contentAlignment = Alignment.Center
     ) {
         if (key.action == KeyAction.Space) {

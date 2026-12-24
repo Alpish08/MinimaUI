@@ -43,7 +43,7 @@ When nothing has been touched for 30 seconds the focus glow and the scrolling ti
 * **Platform tiles** show the platform's logo from `MinimaUI/Platform Icons/` when it has one (named like the console, e.g. `Sony Playstation.png`), otherwise its name as text; give a platform its own title or image if you like. A platform shows on All Games while it has games (Android and Steam always); switch any platform on or off by hand in Customization (in Edit Mode on All Games or Favorites).
 * An optional animated XMB wave with its own blur and brightness on each page, background music, UI sounds, gentle vibration patterns, your own boot animation, settings backups, and an ambient clock.
 * **[MinimaUI Music](#minimaui-music)**: a music player in MinimaUI's own look, installed with it (its own icon).
-* Touch, buttons or both.
+* Touch, buttons or both. The button hints at the bottom can be tapped too.
 
 # Supported platforms and emulators (for now)
 More platforms and emulators will be added as feedback comes in, so please tell me what you use.
@@ -109,7 +109,7 @@ The **Start menu** has four pages:
 * **ROMs Folder(s)**: your ROM folders (**X** removes one, **Y** rescans).
 * **Backup / Restore**: save and restore all settings.
 
-The keyboard: **A** types, **X** deletes (the character before the text cursor), **Y** is space, **Start** is Enter, **L1 / R1** move the text cursor, **L2** is Caps (or the Shift key), **R2** switches between the letters and the number pad, **B** cancels. Typing on the touch screen hides the key focus until you press a button again.
+The keyboard: **A** types, **X** deletes (the character before the text cursor), **Y** is space, **Start** is Enter, **L1 / R1** move the text cursor, **L2** is Caps (or the Shift key), **R2** switches between the letters and the number pad, **B** cancels. Typing on the touch screen hides the key focus until you press a button again; a touched key shrinks and glows until you lift your finger, with a light click.
 
 # The MinimaUI folder
 MinimaUI creates these folders on internal storage (`/sdcard/MinimaUI/`) itself the first time it runs with *All files access*:
@@ -179,7 +179,7 @@ With CUSTOM selected, press **X** on that row to **Customize** it. There is a pa
 Out of the box the wave is the author's own: sharp behind All Games, blurred and dimmer behind Apps, and at half brightness behind Favorites, where the dock becomes frosted glass over it. It fades out toward the bottom of the screen.
 
 # Vibration
-Soft vibration patterns go with what you do, if your device has a vibration motor: a quick rise as a folder or the search opens, a light thud at the end of a list or grid, a click as Edit Mode picks a tile up (a tick for each slot it moves, and a click as it lands), and a roulette run of slowing ticks for Random Game. In MinimaUI Music the cover flow turns with detents, L1 / R1 letter jumps give a double click, seeking ticks every 5 seconds, and the pill rises open into Now Playing. Set **Vibration** to FULL, SUBTLE or OFF on the first page of *Customization*; MinimaUI Music follows it.
+Soft vibration patterns go with what you do, if your device has a vibration motor: a quick rise as a folder or the search opens, a light thud at the end of a list or grid, a click as Edit Mode picks a tile up (a tick for each slot it moves, and a click as it lands), and a roulette run of slowing ticks for Random Game. In MinimaUI Music the cover flow turns with detents, L1 / R1 letter jumps give a double click, seeking ticks every 5 seconds, and the pill rises open into Now Playing. Tapping a button hint gives a sharp click, and touch typing a light one. Set **Vibration** to FULL, SUBTLE or OFF on the first page of *Customization*; MinimaUI Music follows it.
 
 # Optional extras
 * **Volume and brightness bars** over other apps: MinimaUI has an accessibility service for this (Android Settings → Accessibility → MinimaUI). It's off until you enable it, and nothing else needs it. The same service also watches the Home button (that one key only, nothing else you press) so that **holding Home for 5 seconds restarts MinimaUI**, which replays the boot animation.

@@ -31,6 +31,10 @@ enum class Feel {
     PillOpen,
     /** The search pops up: a short rise that ends on a light tap. */
     SearchOpen,
+    /** A control hint is tapped: a short, sharp click like a button going down. */
+    Press,
+    /** Touch typing: a finger lands on a keyboard key, a lighter click than [Press]. */
+    KeyTap,
 }
 
 /** The device's vibration motor: a weak tick for page and platform changes, and the [Feel] patterns. */
@@ -91,6 +95,8 @@ class Haptics(context: Context) {
             Feel.Detent -> seg(9L to 85)
             Feel.LetterJump -> seg(10L to 120, 60L to 0, 10L to 120)
             Feel.SeekStart -> seg(14L to 130)
+            Feel.Press -> seg(6L to 190)
+            Feel.KeyTap -> seg(5L to 150)
             Feel.SearchOpen -> ramp(15, 45, steps = 2, stepMs = 15) + seg(30L to 0, 6L to 55)
         }
 

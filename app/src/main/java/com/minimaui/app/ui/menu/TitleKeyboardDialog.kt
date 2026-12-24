@@ -65,6 +65,7 @@ fun TitleKeyboardDialog(
     val density = LocalDensity.current.density
     // Like the search: the field rises in with a blur, and the keyboard rises with it.
     val rise = remember { Animatable(0f) }
+    var pressedKey by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { withHalfRateFrames { rise.animateTo(1f, tween(420, easing = EaseInOut)) } }
 
     Box(
@@ -72,7 +73,19 @@ fun TitleKeyboardDialog(
             .fillMaxSize()
             // Touch: a tap on the keyboard presses the key.
             .pointerInput(digits) {
-                detectTapGestures { offset ->
+                detectTapGestures(
+                    onPress = { offset ->
+                        // The key under the finger looks pressed until it lifts (or the touch turns into a drag).
+                        val keyX = offset.x / density - SearchKeyboardLayout.X
+                        val keyY = offset.y / density - SearchKeyboardLayout.Y
+                        val key = if ( keyX >= 0f && keyX <= SearchKeyboardLayout.Width && keyY >= 0f) SearchKeyboardLayout.keyAt(keyX, keyY, digits) else null
+                        if (key != null) {
+                            pressedKey = key
+                            tryAwaitRelease()
+                            pressedKey = null
+                        }
+                    }
+                ) { offset ->
                     val keyX = offset.x / density - SearchKeyboardLayout.X
                     val keyY = offset.y / density - SearchKeyboardLayout.Y
                     if (keyX >= 0f && keyX <= SearchKeyboardLayout.Width && keyY >= 0f) {
@@ -114,7 +127,8 @@ fun TitleKeyboardDialog(
             enterReady = text.isNotBlank(),
             shown = { rise.value },
             digits = digits,
-            caps = caps
+            caps = caps,
+            pressed = pressedKey
         )
     }
 }

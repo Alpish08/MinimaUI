@@ -111,7 +111,8 @@ fun HintRow(hints: List<Pair<String, String>>, modifier: Modifier = Modifier) {
                     withStyle(SpanStyle(color = TextPrimary, fontWeight = FontWeight.Bold)) { append("$key - ") }
                     withStyle(SpanStyle(color = HintLabel)) { append(label) }
                 },
-                fontSize = 27.4.sp, maxLines = 1, softWrap = false
+                fontSize = 27.4.sp, maxLines = 1, softWrap = false,
+                modifier = Modifier.hintClick(key)
             )
         }
     }
